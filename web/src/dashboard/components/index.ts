@@ -6,3 +6,4 @@ export * from './team';
 export * from './MentorWorkspaceView';
 export * from './project-progress';
 export * from './StudentProfileInsights';
+export * from './student-workspace';

@@ -1,9 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&display=swap');
 :root {
-  color-scheme:only light;
+  color-scheme:light dark;
   font-family:'DM Sans','Cairo',sans-serif;
   color:#17252a;
-  background:#f5f8f8;
+  background:var(--bg);
   --bg:#f5f8f8;
   --surface:#fff;
   --sidebar:#fff;
@@ -12,6 +12,8 @@
   --line:#e7eeee;
   --soft:#f7f9f9;
   --mint:#43c8b7;
+  --accent:var(--mint);
+  --accent-strong:var(--mint);
   --brand-teal:#45c9bd;
   --brand-green:#78e860;
   --brand-gradient:linear-gradient(125deg,var(--brand-teal),var(--brand-green));
@@ -481,6 +483,18 @@ html[dir=rtl] .main-area {
   justify-content:space-between;
   padding:19px 20px 15px
 }
+.table-heading-actions {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-shrink:0
+}
+.table-heading-actions .primary-button {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap
+}
 .table-heading h2 {
   font:700 15px Manrope,'Cairo',sans-serif;
   margin:0 0 5px
@@ -559,6 +573,34 @@ html[dir=rtl] .main-area {
   color:#178b7d;
   font-size:var(--text-xs);
   white-space:nowrap
+}
+.sort-toggle {
+  height:34px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--surface);
+  color:#178b7d;
+  font-size:var(--text-xs);
+  font-weight:700;
+  white-space:nowrap
+}
+.sort-toggle.active {
+  border-color:#8bd9c7;
+  background:#f3fbf8
+}
+.table-pagination label {
+  display:flex;
+  align-items:center;
+  gap:8px
+}
+.table-pagination select {
+  height:38px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--text);
+  padding:0 8px
 }
 .table-scroll {
   overflow:auto
@@ -794,6 +836,7 @@ td {
 }
 html[data-theme=dark] {
   color-scheme:only dark;
+  background:var(--bg);
   --bg:#10191b;
   --surface:#172224;
   --sidebar:#141e20;
@@ -829,9 +872,16 @@ html[data-theme=dark] .demo-tag {
 html[data-theme=dark] .date-chip,html[data-theme=dark] .language-toggle,html[data-theme=dark] .search-box {
   color:#bdcbc7
 }
-html[data-theme=dark] .filter-bar select {
+html[data-theme=dark] .filter-bar select,
+html[data-theme=dark] .sort-toggle,
+html[data-theme=dark] .table-pagination select {
   background:#172224;
   color:#bdcbc7
+}
+html[data-theme=dark] .sort-toggle.active {
+  background:#1b302b;
+  border-color:#29453b;
+  color:#9ed6ba
 }
 html[data-theme=dark] .status-badge.green {
   background:#1b372c;

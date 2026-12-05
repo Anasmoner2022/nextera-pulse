@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -173,6 +174,7 @@ func (db *DB) ListStudentsWithPace(ctx context.Context, eventID, cohortID int, s
 	baseQuery := `
         SELECT 
             s.id, s.source_user_id, s.login, COALESCE(s.first_name, ''), COALESCE(s.last_name, ''), COALESCE(s.email, ''),
+            COALESCE(s.phone, ''), s.date_of_birth,
             se.cohort_id, se.audit_ratio,
             COALESCE(m.mentor_id, 0), COALESCE(m.mentor_name, ''),
             COALESCE(snap.enrolled_at, se.enrolled_at),
@@ -195,6 +197,7 @@ func (db *DB) ListStudentsWithPace(ctx context.Context, eventID, cohortID int, s
         FROM students s
         JOIN student_events se ON s.id = se.student_id
         LEFT JOIN mentor_assignments m ON s.id = m.student_id AND m.is_primary = TRUE AND m.ends_at IS NULL
+            AND EXISTS (SELECT 1 FROM students mentor WHERE mentor.id = m.mentor_id AND mentor.source_role = 'admin campus')
         LEFT JOIN (
             SELECT sms.*
             FROM student_metric_snapshots sms
@@ -256,9 +259,11 @@ func (db *DB) ListStudentsWithPace(ctx context.Context, eventID, cohortID int, s
 		var mentorName string
 		var enrolledAt, calculatedAt FlexibleTime
 		var reasonsJSON string
+		var dob sql.NullTime
 
 		err := rows.Scan(
 			&v.ID, &v.SourceUserID, &v.Login, &v.FirstName, &v.LastName, &v.Email,
+			&v.Phone, &dob,
 			&v.CohortID, &v.AuditRatio,
 			&mentorID, &mentorName,
 			&enrolledAt,
@@ -277,6 +282,11 @@ func (db *DB) ListStudentsWithPace(ctx context.Context, eventID, cohortID int, s
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed scanning student pace row: %w", err)
+		}
+
+		if dob.Valid {
+			t := dob.Time.UTC()
+			v.DateOfBirth = &t
 		}
 
 		if math.IsInf(v.AuditRatio, 0) || math.IsNaN(v.AuditRatio) {
@@ -404,6 +414,34 @@ func kpiStudents(students []model.StudentPaceView) []pace.KPIStudent {
 		out[i] = pace.KPIStudent{PaceStatus: s.Pace.Status, SourceStatus: s.SourceStatus}
 	}
 	return out
+}
+
+// XPByStudent sums 01Edu transactions of type "xp" for each student.
+// Students with no such rows are absent from the map.
+func (db *DB) XPByStudent(ctx context.Context) (map[int64]float64, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT student_id, SUM(amount)
+		FROM learning_transactions
+		WHERE student_id IS NOT NULL AND lower(type) = 'xp'
+		GROUP BY student_id`)
+	if err != nil {
+		message := strings.ToLower(err.Error())
+		if strings.Contains(message, "learning_transactions") && (strings.Contains(message, "no such table") || strings.Contains(message, "does not exist")) {
+			return map[int64]float64{}, nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+	totals := map[int64]float64{}
+	for rows.Next() {
+		var studentID int64
+		var total float64
+		if err := rows.Scan(&studentID, &total); err != nil {
+			return nil, err
+		}
+		totals[studentID] = total
+	}
+	return totals, rows.Err()
 }
 
 // escapeLike makes %, _ and \ in user search text match literally.

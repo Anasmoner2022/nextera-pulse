@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Target, UserPlus, TrendingUp, ContactRound } from "lucide-react";
 import { describeOnTrack, isInActiveKpiPopulation } from "../../domain";
 import type { PaceStatus, StudentPaceRow } from "../../domain";
 import { ProfileAvatar } from "../../identity";
@@ -18,19 +19,22 @@ export function Stat({
   foot,
   color,
 }: {
-  icon: string;
+  icon: ReactNode;
   label: string;
   value: number | string;
   foot: string;
   color: string;
 }) {
   return (
-    <article className="stat-card">
-      <div className={`stat-icon ${color}`}>{icon}</div>
-      <span className="stat-label">{label}</span>
+    <article className={`stat-card tone-${color}`}>
+      <span className="stat-label">
+        <span className={`stat-icon ${color}`} aria-hidden="true">
+          {icon}
+        </span>
+        {label}
+      </span>
       <strong>{value}</strong>
       <small>{foot}</small>
-      <span className="stat-spark">⌁</span>
     </article>
   );
 }
@@ -65,28 +69,28 @@ export function ManagerOverview({
   const programRate = describeOnTrack(kpis, kpis.program);
   const metrics = [
     {
-      icon: "◎",
+      icon: <Target size={18} />,
       label: ar ? "على المسار" : "On-track rate",
       value: programRate.value,
       note: programRate.foot,
       tone: programRate.tone === "error" ? "amber" : "green",
     },
     {
-      icon: "✦",
+      icon: <ContactRound size={18} />,
       label: ar ? "المنتورز" : "Mentors",
       value: mentors.length,
       note: ar ? "حسابات الفريق" : "Team accounts",
       tone: "mint",
     },
     {
-      icon: "♙",
+      icon: <TrendingUp size={18} />,
       label: ar ? "طلاب ضمن المؤشرات" : "Active KPI students",
       value: rows.filter(isInActiveKpiPopulation).length,
       note: ar ? `من ${rows.length} سجلًا` : `of ${rows.length} cohort records`,
       tone: "blue",
     },
     {
-      icon: "＋",
+      icon: <UserPlus size={18} />,
       label: ar ? "طلاب دون منتور" : "Unassigned students",
       value: unassigned.length,
       note: ar ? "يحتاجون توزيعًا" : "Need an assignment",
@@ -120,12 +124,12 @@ export function ManagerOverview({
             className={`manager-metric ${metric.tone}`}
             key={metric.label}
           >
-            <span className="manager-metric-icon">{metric.icon}</span>
-            <div>
-              <small>{metric.label}</small>
-              <strong>{metric.value}</strong>
-              <span>{metric.note}</span>
-            </div>
+            <small>
+              <span className="manager-metric-icon">{metric.icon}</span>
+              {metric.label}
+            </small>
+            <strong>{metric.value}</strong>
+            <span>{metric.note}</span>
           </article>
         ))}
       </div>
@@ -330,9 +334,7 @@ export function MentorAnalytics({
       color: chartColors[status],
     };
   });
-  const statusChart = paceRows.length
-    ? `conic-gradient(${statusSlices.map((slice) => `${slice.color} ${slice.start}% ${slice.end}%`).join(",")})`
-    : "conic-gradient(#e9efed 0% 100%)";
+  const maxPaceCount = Math.max(1, ...statusSlices.map((slice) => slice.value));
   const monthCounts = new Map<number, number>();
   rows.forEach((row) =>
     monthCounts.set(
@@ -669,49 +671,64 @@ export function MentorAnalytics({
               </h4>
             </div>
             <span>
-              {ar
-                ? "الطلاب النشطون القابلون للقياس"
-                : "Active measurable students"}
+              {paceRows.length} {ar ? "قابلون للقياس" : "measurable"}
             </span>
           </div>
           <div className="pace-chart-body">
-            <button
-              type="button"
-              className="pace-donut"
-              aria-label={ar ? "مسح تحديد الحالة" : "Clear pace filter"}
-              aria-pressed={selectedStatus === null}
-              onClick={() => setSelectedStatus(null)}
-              style={{ background: statusChart }}
+            <div
+              className="pace-mix-track"
+              role="img"
+              aria-label={ar ? "توزيع حالات التقدم" : "Pace mix across measurable students"}
             >
-              <span>
-                <strong>{paceRows.length}</strong>
-                <small>{ar ? "طالب" : "students"}</small>
-              </span>
-            </button>
+              {statusSlices
+                .filter((slice) => slice.value > 0)
+                .map((slice) => (
+                  <button
+                    type="button"
+                    key={slice.status}
+                    className={`pace-mix-seg${selectedStatus === slice.status ? " selected" : ""}`}
+                    style={{ flexGrow: slice.value, background: slice.color }}
+                    aria-label={`${statusNames[lang][slice.status]} ${slice.value}`}
+                    aria-pressed={selectedStatus === slice.status}
+                    onClick={() =>
+                      setSelectedStatus(
+                        selectedStatus === slice.status ? null : slice.status,
+                      )
+                    }
+                  />
+                ))}
+            </div>
             <div className="pace-legend">
-              {statusSlices.map((slice) => (
-                <button
-                  type="button"
-                  aria-pressed={selectedStatus === slice.status}
-                  className={`pace-legend-row${selectedStatus === slice.status ? " selected" : ""}`}
-                  key={slice.status}
-                  onClick={() =>
-                    setSelectedStatus(
-                      selectedStatus === slice.status ? null : slice.status,
-                    )
-                  }
-                >
-                  <i style={{ background: slice.color }} />
-                  <span>{statusNames[lang][slice.status]}</span>
-                  <b>{slice.value}</b>
-                  <small>
-                    {paceRows.length
-                      ? Math.round((slice.value / paceRows.length) * 100)
-                      : 0}
-                    %
-                  </small>
-                </button>
-              ))}
+              {statusSlices.map((slice) => {
+                const share = paceRows.length
+                  ? Math.round((slice.value / paceRows.length) * 100)
+                  : 0;
+                return (
+                  <button
+                    type="button"
+                    aria-pressed={selectedStatus === slice.status}
+                    className={`pace-legend-row${selectedStatus === slice.status ? " selected" : ""}`}
+                    key={slice.status}
+                    onClick={() =>
+                      setSelectedStatus(
+                        selectedStatus === slice.status ? null : slice.status,
+                      )
+                    }
+                  >
+                    <span>{statusNames[lang][slice.status]}</span>
+                    <span className="pace-legend-bar">
+                      <i
+                        style={{
+                          width: `${(slice.value / maxPaceCount) * 100}%`,
+                          background: slice.color,
+                        }}
+                      />
+                    </span>
+                    <b>{slice.value}</b>
+                    <small>{share}%</small>
+                  </button>
+                );
+              })}
             </div>
           </div>
           {selectedStatus && (
@@ -786,7 +803,6 @@ export function MentorAnalytics({
             <div className="analysis-drilldown">
               {rows
                 .filter((row) => row.curriculumMonth === selectedMonth)
-                .slice(0, 5)
                 .map((student) => (
                   <button
                     type="button"
@@ -823,12 +839,14 @@ export function OverviewPanel({
   accounts,
   lang,
   onSelect,
+  onViewAll,
   labels,
 }: {
   rows: StudentPaceRow[];
   accounts: PulseAccount[];
   lang: Language;
   onSelect: (s: StudentPaceRow) => void;
+  onViewAll?: () => void;
   labels: typeof text.en;
 }) {
   const ar = lang === "ar";
@@ -841,6 +859,9 @@ export function OverviewPanel({
       (a, b) =>
         (a.paceStatus === "RED" ? 0 : 1) - (b.paceStatus === "RED" ? 0 : 1),
     );
+  const previewCount = 3;
+  const preview = needs.slice(0, previewCount);
+  const hasMore = needs.length > preview.length;
   const activeStatuses: PaceStatus[] = ["GREEN", "YELLOW", "RED"];
   const colors: Record<PaceStatus, string> = {
     GREEN: "#42b983",
@@ -901,15 +922,22 @@ export function OverviewPanel({
             <h2>{labels.recent}</h2>
             <p>
               {ar
-                ? "القائمة كاملة؛ افتح الطالب لمراجعة التفاصيل"
-                : "Complete list · open a student to review details"}
+                ? "افتح الطالب لمراجعة التفاصيل"
+                : "Open a student to review details"}
             </p>
           </div>
+          {hasMore && onViewAll && (
+            <button type="button" className="pulse-see-more" onClick={onViewAll}>
+              {ar
+                ? `عرض الباقي (${needs.length - preview.length})`
+                : `View the rest (${needs.length - preview.length})`}
+            </button>
+          )}
         </div>
         {needs.length ? (
-          needs.map((student) => (
+          preview.map((student) => (
             <button
-              className="attention-row"
+              className="attention-row attention-row-preview"
               key={student.studentId}
               onClick={() => onSelect(student)}
             >

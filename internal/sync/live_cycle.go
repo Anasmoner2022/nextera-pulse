@@ -24,7 +24,11 @@ type LiveSource interface {
 	CohortProgress(ctx context.Context, logins, paths []string) ([]zeroone.LiveProgress, error)
 	EventProjectProgress(ctx context.Context, eventID int, logins []string) ([]zeroone.LiveProgress, error)
 	RecordsForUsers(ctx context.Context, userIDs []int64) ([]zeroone.LiveRecord, error)
+	EventGroups(ctx context.Context, eventID int) ([]zeroone.LiveGroup, error)
+	EventAudits(ctx context.Context, eventID int, since time.Time) ([]zeroone.LiveAudit, error)
 }
+
+var _ LiveSource = (*zeroone.Client)(nil)
 
 // CohortLabel maps a Pulse cohort id to the 01Edu label that defines it.
 type CohortLabel struct {
@@ -81,6 +85,8 @@ type LiveCycleReport struct {
 	Levels     StageReport `json:"levels"`
 	Records    StageReport `json:"records"`
 	Progress   StageReport `json:"progress"`
+	Teams      StageReport `json:"teams"`
+	Audits     StageReport `json:"audits"`
 	Snapshots  StageReport `json:"snapshots"`
 }
 
@@ -203,7 +209,37 @@ func RunLiveCycle(ctx context.Context, db *store.DB, source LiveSource, cfg Live
 		}
 	}
 
-	// 6. Rebuild pace snapshots (the dashboard reads snapshots, not raw levels)
+	// 6. Project teams (group + group_user). A failure keeps the rows already stored.
+	if groups, err := source.EventGroups(ctx, cfg.EventID); err != nil {
+		report.Teams.Error = stageError(source, "group", err)
+	} else {
+		report.Teams.Rows = len(groups)
+		applied, students, err := applyTeams(ctx, db, cfg.EventID, groups)
+		if err != nil {
+			report.Teams.Error = "apply teams: " + err.Error()
+		} else {
+			report.Teams.OK = true
+			report.Teams.Applied = applied
+			report.Teams.Students = students
+		}
+	}
+
+	// 7. Audits of those groups from the last 24 months. A failure keeps existing rows.
+	if audits, err := source.EventAudits(ctx, cfg.EventID, time.Now().UTC().AddDate(-2, 0, 0)); err != nil {
+		report.Audits.Error = stageError(source, "audit", err)
+	} else {
+		report.Audits.Rows = len(audits)
+		applied, students, err := applyAudits(ctx, db, audits)
+		if err != nil {
+			report.Audits.Error = "apply audits: " + err.Error()
+		} else {
+			report.Audits.OK = true
+			report.Audits.Applied = applied
+			report.Audits.Students = students
+		}
+	}
+
+	// 8. Rebuild pace snapshots (the dashboard reads snapshots, not raw levels)
 	// with the same function as the daily snapshot job. It waits for the
 	// snapshot lock if that job is running, so fresh data is never skipped.
 	if report.Roster.OK || report.Levels.OK || report.Records.OK {
@@ -410,7 +446,7 @@ func recordCycle(ctx context.Context, db *store.DB, report LiveCycleReport) {
 	if report.Status != CycleSuccess {
 		message = firstError(report)
 	}
-	applied := report.Roster.Applied + report.Levels.Applied + report.Records.Applied + report.Progress.Applied
+	applied := report.Roster.Applied + report.Levels.Applied + report.Records.Applied + report.Progress.Applied + report.Teams.Applied + report.Audits.Applied
 	_, _ = db.ExecContext(ctx, db.Rebind(`INSERT INTO sync_runs (source, status, records_ingested, started_at, completed_at, error_message) VALUES (?, ?, ?, ?, ?, ?)`),
 		"graphql_live_cycle", report.Status, applied, store.FormatTime(report.StartedAt), store.FormatTime(report.FinishedAt), message)
 }

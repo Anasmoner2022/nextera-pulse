@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS students (
     first_name TEXT,
     last_name TEXT,
     email TEXT,
+    phone TEXT NOT NULL DEFAULT '',
+    date_of_birth TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );

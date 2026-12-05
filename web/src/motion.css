@@ -1930,6 +1930,24 @@ html[dir="rtl"] .sidebar-show-toggle.visible {
   border-color: var(--mint);
   color: #138c7c;
 }
+.logout-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.logout-link:hover,
+.logout-link:focus-visible {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
 .topbar-profile-button {
   display: none !important;
 }
@@ -2019,6 +2037,13 @@ html[dir="rtl"] .sidebar-show-toggle.visible {
   font-size: var(--text-md);
 }
 .logout-button svg { color: var(--accent-strong); }
+.sidebar-bottom .logout-link {
+  display: block;
+  width: 100%;
+  margin: 2px 4px 8px;
+  padding: 4px 4px 0;
+  text-align: start;
+}
 .mobile-more-menu { display: none; }
 
 @media (max-width: 760px) {
@@ -2281,6 +2306,35 @@ html[dir="rtl"] .sidebar-show-toggle.visible {
   outline: 2px solid color-mix(in srgb, var(--accent-strong) 55%, transparent);
   outline-offset: 2px;
 }
+.cohort-level-bar.yours {
+  color: var(--text);
+}
+.cohort-level-bar.yours .cohort-level-bar-track {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--accent-strong) 14%, var(--soft));
+}
+.cohort-level-bar.yours .cohort-level-bar-track i {
+  background: linear-gradient(180deg, #f0d36a, #1ba98e);
+}
+.cohort-level-bar.yours > b {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--accent-strong);
+  font-weight: 800;
+}
+.cohort-level-bar.yours > b i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cohort-histogram.compact .cohort-histogram-chart {
+  min-height: 150px;
+  margin: 8px 0 0;
+}
 .cohort-level-count {
   color: var(--text);
   font-size: var(--text-xs);
@@ -2444,30 +2498,55 @@ html[data-theme="dark"] .source-status-chip {
 }
 .project-completed-list {
   display: grid;
+  align-content: start;
   gap: 5px;
+  max-height: 202px;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+  scrollbar-width: none;
+}
+.project-completed-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.project-completed-list:focus-visible {
+  outline: 2px solid #27b394;
+  outline-offset: 2px;
 }
 .project-completed-list > li {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 9px;
   min-width: 0;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: 8px;
   background: var(--soft);
   color: var(--text);
   font-size: var(--text-xs);
 }
-.project-completed-list > li > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.project-completed-list .project-completion-check {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 8px;
+  font-size: 11px;
 }
-.project-completed-list > li > small {
-  flex: 0 0 auto;
-  color: #168f79;
+.project-completed-list > li > span:last-child {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.project-completed-list > li b {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 .project-no-completions {
   margin: 0;
@@ -2572,7 +2651,7 @@ html[data-theme="dark"] .project-completion-check {
 .team-mentor-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
 .team-mentor-card { gap:14px; padding:18px; }
 .team-capacity-summary { display:flex; justify-content:space-between; gap:12px; }
-.team-capacity-track { display:none; }
+.team-capacity-track { display:block; }
 .team-assignment-filters { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 16px; }
 .team-assignment-filters button { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--muted); font:inherit; font-size:var(--text-xs); font-weight:700; }
 .team-assignment-filters button.active { border-color:color-mix(in srgb,var(--accent-strong) 34%,var(--line)); background:color-mix(in srgb,var(--accent-strong) 9%,var(--surface)); color:var(--accent-strong); }
@@ -2587,7 +2666,7 @@ html[data-theme="dark"] .project-completion-check {
 .mentor-picker-trigger>.profile-avatar { width:24px; height:24px; flex-basis:24px; font-size:var(--text-xs); }
 .mentor-picker-selected small { display:none; }
 .mentor-picker-option-info small { display:block; }
-.mentor-picker-option-info>i { display:none; }
+.mentor-picker-option-info>i { display:block; }
 .team-roster-header { align-items:flex-end; }
 .team-roster-tools { display:flex; align-items:center; gap:16px; }
 .team-management-panel>.team-management-intro { padding:0; border:0; background:transparent; box-shadow:none; }
@@ -2598,14 +2677,14 @@ html[data-theme="dark"] .project-completion-check {
 .cohort-level-bar { flex:1 1 0; min-width:0; }
 .cohort-level-bar-track { width:min(100%,42px); }
 .cohort-level-bar>b { font-size:var(--text-xs); }
-.cohort-level-roster-grid { max-height:none; overflow:visible; }
+.cohort-level-roster-grid { max-height:calc(3 * 77px + 2px); overflow:auto; scrollbar-width:none; }
 .cohort-level-view-all { margin-top:14px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--accent-strong); font:inherit; font-size:var(--text-sm); font-weight:700; }
 .manager-summary-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .manager-mentor-grid { grid-template-columns:1fr; }
 .manager-mentor-card { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1.3fr) minmax(180px,1fr) auto; align-items:center; gap:16px; }
 .manager-cohort-rate { margin:0; }
 .manager-cohort-rate>div:nth-child(2) { height:8px; background:var(--soft); }
-.manager-cohort-rate>div:nth-child(2)>i { background:var(--accent-strong); }
+.manager-cohort-rate>div:nth-child(2)>i { display:block; height:100%; background:var(--mint); }
 .manager-track-rate { white-space:nowrap; }
 .manager-metric small,.manager-metric span { white-space:normal; }
 
@@ -2642,10 +2721,11 @@ html[data-theme="dark"] .project-completion-check {
 .app-shell.sidebar-hidden .sidebar { transform:translateX(-102%); visibility:hidden; }
 .app-shell[dir="rtl"].sidebar-hidden .sidebar { transform:translateX(102%); }
 .logout-button { border-top:1px solid var(--line); padding-top:1px; }
+.logout-link { border-top: 0; }
 .cohort-curve-plot,.project-cohort-scroll,.student-peer-chart-wrap { overflow:visible; }
 .cohort-curve-plot svg { width:100%; min-width:0; }
 .project-cohort-scroll table { min-width:0; }
-.project-attention-list,.student-mentor-roster-list,.analysis-drilldown { max-height:none; overflow:visible; }
+.project-attention-list,.student-mentor-roster-list { max-height:none; overflow:visible; }
 .overview-section-tabs { flex-wrap:wrap; overflow:visible; }
 
 /* Keep page content in the main document flow instead of creating nested scroll areas. */
@@ -2653,7 +2733,7 @@ html[data-theme="dark"] .project-completion-check {
 .cohort-curve-plot,.student-peer-chart-wrap { overflow:visible; }
 .cohort-curve-plot svg,.student-peer-chart-wrap svg { width:100%; min-width:0; }
 .project-cohort-scroll { overflow:visible; }
-.project-attention-list,.student-mentor-roster-list,.analysis-drilldown { max-height:none; overflow:visible; }
+.project-attention-list,.student-mentor-roster-list { max-height:none; overflow:visible; }
 
 /* Fit mobile navigation and section tabs without horizontal scrolling. */
 @media(max-width:760px) {

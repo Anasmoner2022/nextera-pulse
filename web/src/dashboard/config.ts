@@ -2,7 +2,7 @@ import type { PaceStatus, StudentPaceRow } from '../domain';
 
 export type Language = 'en' | 'ar';
 
-export type Section = 'overview' | 'member-profile' | 'students' | 'interventions' | 'settings' | 'manage' | 'accounts' | 'team';
+export type Section = 'overview' | 'member-profile' | 'students' | 'interventions' | 'settings' | 'manage' | 'accounts' | 'team' | 'who-needs' | 'pace-rules' | 'cohort-shape';
 
 export type Intervention = { id: number; studentId: number; note: string; createdAt: string; authorId?: string; authorName?: string; authorRole?: string; canDelete?: boolean; performedById?: string; performedByName?: string; };
 

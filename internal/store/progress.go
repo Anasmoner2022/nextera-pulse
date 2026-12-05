@@ -53,6 +53,7 @@ func (db *DB) ProgressBoard(ctx context.Context, cohortID int, eventID int, only
 		FROM students s
 		JOIN student_events se ON se.student_id = s.id
 		LEFT JOIN mentor_assignments m ON m.student_id = s.id AND m.is_primary = TRUE AND m.ends_at IS NULL
+			AND EXISTS (SELECT 1 FROM students mentor WHERE mentor.id = m.mentor_id AND mentor.source_role = 'admin campus')
 		WHERE se.event_id = ?`
 	args := []any{eventID}
 	if cohortID > 0 {

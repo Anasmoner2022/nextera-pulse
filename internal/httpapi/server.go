@@ -118,7 +118,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /health/ready", s.handleHealthReady)
 
 	// Session. POST (sign-in) is the only public /api route; requireSession
-	// guards every other one. Student lists are filtered to the caller's scope.
+	// guards every other one. Cohort students/progress/teams are whole-cohort;
+	// GET /api/v1/students stays scoped to the caller.
 	s.mux.HandleFunc("POST /api/v1/session", s.handleSignIn)
 	s.mux.HandleFunc("GET /api/v1/session", s.handleGetSession)
 	s.mux.HandleFunc("DELETE /api/v1/session", s.handleSignOut)
@@ -126,13 +127,17 @@ func (s *Server) routes() {
 	// API v1
 	s.mux.HandleFunc("GET /api/v1/students", s.handleGetStudents)
 	s.mux.HandleFunc("GET /api/v1/students/{id}/progress", s.handleGetStudentProgress)
+	s.mux.HandleFunc("GET /api/v1/students/{id}/history", s.handleGetStudentHistory)
+	s.mux.HandleFunc("GET /api/v1/students/{id}/audits", s.handleGetStudentAudits)
 	s.mux.HandleFunc("GET /api/v1/students/{id}", s.handleGetStudentByID)
 	s.mux.HandleFunc("GET /api/v1/staff", requireRole(s.handleGetStaff, roleManager, roleMentor))
 	s.mux.HandleFunc("GET /api/v1/sync/status", s.handleSyncStatus)
 	s.mux.HandleFunc("GET /api/v1/program", s.handleGetProgram)
+	s.mux.HandleFunc("GET /api/v1/program/timeline", s.handleGetProgramTimeline)
 	s.mux.HandleFunc("GET /api/v1/cohorts", s.handleGetCohorts)
 	s.mux.HandleFunc("GET /api/v1/cohorts/{id}/progress", s.handleGetCohortProgress)
 	s.mux.HandleFunc("GET /api/v1/cohorts/{id}/students", s.handleGetCohortStudents)
+	s.mux.HandleFunc("GET /api/v1/cohorts/{id}/teams", s.handleGetCohortTeams)
 	s.mux.HandleFunc("GET /api/v1/cohorts/{id}/health", requireRole(s.handleGetCohortHealth, roleManager, roleMentor))
 	s.mux.HandleFunc("GET /api/v1/kpi/on-track", requireRole(s.handleGetOnTrackKPI, roleManager, roleMentor))
 	s.mux.HandleFunc("GET /api/v1/interventions", s.handleGetInterventions)
@@ -168,7 +173,7 @@ func (s *Server) handleGetStudents(w http.ResponseWriter, r *http.Request) {
 	statusFilter := query.Get("status")
 	search := query.Get("search")
 
-	_, scope, ok := s.requestScope(w, r)
+	p, scope, ok := s.requestScope(w, r)
 	if !ok {
 		return
 	}
@@ -177,7 +182,12 @@ func (s *Server) handleGetStudents(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "list students", err)
 		return
 	}
+	now := time.Now()
 	students = s.nameCohorts(filterStudents(students, scope))
+	for i := range students {
+		attachAge(&students[i], now)
+		redactPeer(&students[i], p)
+	}
 
 	meta := map[string]any{
 		"totalCount":           len(students),
@@ -214,7 +224,7 @@ func (s *Server) handleGetStudentByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, scope, ok := s.requestScope(w, r)
+	p, scope, ok := s.requestScope(w, r)
 	if !ok {
 		return
 	}
@@ -263,6 +273,8 @@ func (s *Server) handleGetStudentByID(w http.ResponseWriter, r *http.Request) {
 		forbidden(w)
 		return
 	}
+	attachAge(exact, time.Now())
+	redactPeer(exact, p)
 	exact.CohortName, _ = s.program.CohortName(exact.CohortID)
 	writeJSON(w, http.StatusOK, map[string]any{"data": exact})
 }
@@ -469,23 +481,13 @@ func (s *Server) handleGetCohortProgress(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "UNKNOWN_COHORT", "Unknown cohort or event id")
 		return
 	}
-	_, scope, ok := s.requestScope(w, r)
-	if !ok {
+	if _, _, ok := s.requestScope(w, r); !ok {
 		return
 	}
 	board, err := s.liveProgressBoard(r.Context(), cohortID, eventID, 0)
 	if err != nil {
 		internalError(w, "cohort progress", err)
 		return
-	}
-	if !scope.all {
-		visible := board.Students[:0]
-		for _, student := range board.Students {
-			if scope.allows(student.StudentID) {
-				visible = append(visible, student)
-			}
-		}
-		board.Students = visible
 	}
 	writeJSON(w, http.StatusOK, board)
 }
@@ -496,21 +498,15 @@ func (s *Server) handleGetStudentProgress(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "INVALID_STUDENT_ID", "Student ID must be an integer")
 		return
 	}
-	_, scope, ok := s.requestScope(w, r)
-	if !ok {
+	if _, _, ok := s.requestScope(w, r); !ok {
 		return
 	}
-	if !scope.allows(studentID) {
-		forbidden(w)
+	if !s.requireKnownStudent(w, r, studentID) {
 		return
 	}
 	board, err := s.liveProgressBoard(r.Context(), 0, s.program.EventID, studentID)
 	if err != nil {
 		internalError(w, "student progress", err)
-		return
-	}
-	if len(board.Students) == 0 {
-		writeError(w, http.StatusNotFound, "STUDENT_NOT_FOUND", "Student was not found in the curriculum event")
 		return
 	}
 	writeJSON(w, http.StatusOK, board)
@@ -529,7 +525,7 @@ func (s *Server) handleGetCohortStudents(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	_, scope, ok := s.requestScope(w, r)
+	p, scope, ok := s.requestScope(w, r)
 	if !ok {
 		return
 	}
@@ -538,10 +534,19 @@ func (s *Server) handleGetCohortStudents(w http.ResponseWriter, r *http.Request)
 		internalError(w, "cohort students", err)
 		return
 	}
-	students = filterStudents(students, scope)
 
 	cohortName, _ := s.program.CohortName(cohortID)
-	payload := mentorStudentsResponse(eventID, cohortID, cohortName, students, time.Now())
+	payload := mentorStudentsResponse(eventID, cohortID, cohortName, students, time.Now(), p, scope)
+	xpByStudent, err := s.db.XPByStudent(r.Context())
+	if err != nil {
+		internalError(w, "student xp", err)
+		return
+	}
+	for i := range payload.Students {
+		payload.Students[i].CohortID = cohortID
+		payload.Students[i].CohortName = cohortName
+		payload.Students[i].XP = xpByStudent[payload.Students[i].StudentID]
+	}
 	payload.PaceRule = s.paceRule(r.Context())
 	payload.DataSource, payload.SyncedAt = s.dataFreshness(r.Context())
 	writeJSON(w, http.StatusOK, payload)

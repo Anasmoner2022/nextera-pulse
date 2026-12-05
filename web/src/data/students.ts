@@ -25,8 +25,26 @@ type InterventionPayload = {
   canDelete?: boolean;
 };
 
-export function usesLiveApi(): boolean {
+/** Set when a role button signs in as the local manager, mentor, or student preview. */
+export const demoSessionKey = 'pulse-demo-session';
+
+function demoPreviewActive(): boolean {
+  try {
+    return Boolean(localStorage.getItem(demoSessionKey));
+  } catch {
+    return false;
+  }
+}
+
+export function apiConfigured(): boolean {
   return (import.meta.env.VITE_STUDENTS_SOURCE ?? 'api') === 'api';
+}
+
+export function usesLiveApi(): boolean {
+  // A leftover demo session still uses the local roster. Role buttons that
+  // sign in through the API do not set that session.
+  if (demoPreviewActive()) return false;
+  return apiConfigured();
 }
 
 // The session lives in an HttpOnly cookie set by the API, so every request
@@ -89,7 +107,11 @@ export async function getSyncStatus(): Promise<SyncStatus> {
 export async function getStudents(): Promise<StudentsResponse> {
   const source = import.meta.env.VITE_STUDENTS_SOURCE ?? 'api';
 
-  if (source === 'mock') {
+  if (source !== 'mock' && source !== 'api') {
+    throw new Error(`Unknown VITE_STUDENTS_SOURCE "${source}". Use "mock" or "api".`);
+  }
+
+  if (!usesLiveApi()) {
     await waitForDemoNetwork();
     // Return an API-shaped copy, so screens cannot accidentally mutate fixtures.
     return { ...structuredClone(mockStudents), dataSource: 'demo' };
@@ -97,12 +119,35 @@ export async function getStudents(): Promise<StudentsResponse> {
 
   if (source === 'api') {
     const program = await getProgram();
-    const request = apiUrl(`/api/v1/cohorts/${program.defaultCohortId}/students`);
-    const response = await fetch(request.url, { headers: { Accept: 'application/json' }, credentials: request.credentials });
-    return readJSON<StudentsResponse>(response);
+    const cohorts = program.cohorts.length > 0
+      ? program.cohorts
+      : [{ id: program.defaultCohortId, name: '' }];
+    const lists = await Promise.all(cohorts.map(async (cohort) => {
+      const request = apiUrl(`/api/v1/cohorts/${cohort.id}/students`);
+      const body = await readJSON<StudentsResponse>(await fetch(request.url, { headers: { Accept: 'application/json' }, credentials: request.credentials }));
+      return {
+        ...body,
+        students: body.students.map((student) => ({
+          ...student,
+          cohortId: student.cohortId ?? cohort.id,
+          cohortName: student.cohortName || cohort.name,
+        })),
+      };
+    }));
+    const seen = new Set<number>();
+    const students = lists.flatMap((list) => list.students).filter((student) => {
+      if (seen.has(student.studentId)) return false;
+      seen.add(student.studentId);
+      return true;
+    });
+    return {
+      ...lists[0],
+      cohortName: cohorts.map((cohort) => cohort.name).filter(Boolean).join(' · '),
+      students,
+    };
   }
 
-  throw new Error(`Unknown VITE_STUDENTS_SOURCE "${source}". Use "mock" or "api".`);
+  throw new Error('The student roster is unavailable.');
 }
 
 function asFollowUp(row: InterventionPayload): FollowUp {
@@ -143,20 +188,30 @@ export type AcademyIdentity = {
   pulseRole: 'manager' | 'mentor' | 'student';
 };
 
-/** Signs in with the 01Edu login and password. The API verifies them with 01Edu and sets the session cookie. */
-export async function signInWithAcademyLogin(login: string, password: string): Promise<AcademyIdentity> {
+async function postSession(body: Record<string, string>): Promise<AcademyIdentity> {
   const request = apiUrl('/api/v1/session');
   const response = await fetch(request.url, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     credentials: request.credentials,
-    body: JSON.stringify({ login, password }),
+    body: JSON.stringify(body),
   });
   if (response.status === 401) throw new Error('INVALID_CREDENTIALS');
+  if (response.status === 403) throw new Error('ROLE_PREVIEW_DISABLED');
   if (response.status === 404) throw new Error('NOT_IN_COHORT');
   if (response.status === 429) throw new Error('TOO_MANY_ATTEMPTS');
   if (!response.ok) throw new Error('SIGNIN_UNAVAILABLE');
   return await response.json() as AcademyIdentity;
+}
+
+/** Signs in with the 01Edu login and password. The API verifies them with 01Edu and sets the session cookie. */
+export async function signInWithAcademyLogin(login: string, password: string): Promise<AcademyIdentity> {
+  return postSession({ login, password });
+}
+
+/** Signs in as one synced 01Edu person for this Pulse role. Local/dev only. */
+export async function signInWithRole(role: 'manager' | 'mentor' | 'student'): Promise<AcademyIdentity> {
+  return postSession({ role });
 }
 
 /** The person behind the current session cookie, or null when signed out. */

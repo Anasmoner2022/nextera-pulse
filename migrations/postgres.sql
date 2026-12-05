@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS students (
     first_name TEXT,
     last_name TEXT,
     email TEXT,
+    phone TEXT NOT NULL DEFAULT '',
+    date_of_birth DATE,
     source_role TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -15,6 +17,8 @@ CREATE TABLE IF NOT EXISTS students (
 
 -- Databases created before source_role existed.
 ALTER TABLE students ADD COLUMN IF NOT EXISTS source_role TEXT NOT NULL DEFAULT '';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS date_of_birth DATE;
 
 CREATE TABLE IF NOT EXISTS source_events (
     id SERIAL PRIMARY KEY,
@@ -171,17 +175,45 @@ CREATE TABLE IF NOT EXISTS learning_groups (
     object_id INTEGER,
     path TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT '',
-    captain_login TEXT NOT NULL DEFAULT ''
+    captain_login TEXT NOT NULL DEFAULT '',
+    captain_logins TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ,
+    last_synced_at TIMESTAMPTZ
 );
+
+ALTER TABLE learning_groups ADD COLUMN IF NOT EXISTS captain_logins TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE learning_groups ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+ALTER TABLE learning_groups ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+ALTER TABLE learning_groups ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS learning_group_members (
+    id BIGSERIAL PRIMARY KEY,
+    group_id INTEGER NOT NULL REFERENCES learning_groups(source_group_id) ON DELETE CASCADE,
+    source_user_id BIGINT NOT NULL,
+    student_id BIGINT REFERENCES students(id) ON DELETE SET NULL,
+    login TEXT NOT NULL DEFAULT '',
+    UNIQUE (group_id, source_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_groups_event ON learning_groups(event_id);
+CREATE INDEX IF NOT EXISTS idx_learning_group_members_student ON learning_group_members(student_id);
 
 CREATE TABLE IF NOT EXISTS learning_audits (
     source_audit_id INTEGER PRIMARY KEY,
     group_id INTEGER,
     auditor_login TEXT NOT NULL DEFAULT '',
+    auditee_login TEXT NOT NULL DEFAULT '',
+    group_path TEXT NOT NULL DEFAULT '',
     grade DOUBLE PRECISION,
     closure_type TEXT NOT NULL DEFAULT '',
-    audited_at TIMESTAMPTZ
+    audited_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ
 );
+
+ALTER TABLE learning_audits ADD COLUMN IF NOT EXISTS auditee_login TEXT NOT NULL DEFAULT '';
+ALTER TABLE learning_audits ADD COLUMN IF NOT EXISTS group_path TEXT NOT NULL DEFAULT '';
+ALTER TABLE learning_audits ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS learning_transactions (
     source_transaction_id INTEGER PRIMARY KEY,

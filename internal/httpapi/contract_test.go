@@ -44,7 +44,7 @@ func TestMentorStudentsResponseMapsPaceContract(t *testing.T) {
 			Status:            "ONBOARDING",
 			Reasons:           []string{"ONBOARDING", "PACE_BELOW_MINIMUM"},
 		},
-	}}, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC))
+	}}, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), Principal{Role: roleManager, StudentID: 1}, studentScope{all: true})
 
 	if payload.EventID != 120 || payload.CohortID != 7 || payload.CohortName != "Cohort Seven" {
 		t.Fatalf("unexpected envelope: %+v", payload)
@@ -61,5 +61,29 @@ func TestMentorStudentsResponseMapsPaceContract(t *testing.T) {
 	}
 	if len(row.HealthReasonCodes) != 2 || row.HealthReasonCodes[0] != "NO_TIMELINE" || row.HealthReasonCodes[1] != "BELOW_MINIMUM_LEVEL" {
 		t.Fatalf("reason mapping failed: %+v", row.HealthReasonCodes)
+	}
+	if !row.CanFollowUp {
+		t.Fatal("manager should be able to follow up")
+	}
+}
+
+func TestMentorStudentsResponseRedactsClassmatesForStudents(t *testing.T) {
+	dob := time.Date(2004, 6, 15, 0, 0, 0, 0, time.UTC)
+	payload := mentorStudentsResponse(97, 4, "Pilot", []model.StudentPaceView{
+		{ID: 4, Login: "me", Phone: "+201004", DateOfBirth: &dob, SourceStatus: "active", Pace: model.PaceMetrics{Reasons: []string{"PACE_BELOW_MINIMUM"}}},
+		{ID: 5, Login: "peer", Phone: "+201005", DateOfBirth: &dob, SourceStatus: "active", Pace: model.PaceMetrics{Reasons: []string{"PACE_BELOW_MINIMUM"}}},
+	}, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), Principal{Role: roleStudent, StudentID: 4}, studentScope{ids: map[int64]bool{4: true}})
+	if len(payload.Students) != 2 {
+		t.Fatalf("want whole cohort, got %d", len(payload.Students))
+	}
+	self, peer := payload.Students[0], payload.Students[1]
+	if self.Age == nil || *self.Age != 22 || self.CanFollowUp || self.Phone != "+201004" {
+		t.Fatalf("self %+v", self)
+	}
+	if peer.Age != nil || peer.SourceStatus != "" || len(peer.HealthReasonCodes) != 0 || peer.CanFollowUp {
+		t.Fatalf("peer should be redacted: %+v", peer)
+	}
+	if peer.Phone != "+201005" {
+		t.Fatalf("peer phone must stay %q", peer.Phone)
 	}
 }

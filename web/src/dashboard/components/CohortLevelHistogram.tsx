@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { StudentPaceRow } from "../../domain";
 import type { PulseAccount } from "../../identity";
 import { findAssignedMentor } from "../../studentAccountLink.js";
@@ -12,6 +12,7 @@ export function CohortLevelHistogram({
   mentors,
   lang,
   highlightedStudentId,
+  compact = false,
   onSelectStudent,
 }: {
   rows: StudentPaceRow[];
@@ -19,6 +20,7 @@ export function CohortLevelHistogram({
   mentors: PulseAccount[];
   lang: Language;
   highlightedStudentId?: number;
+  compact?: boolean;
   onSelectStudent?: (student: StudentPaceRow) => void;
 }) {
   const ar = lang === "ar";
@@ -36,17 +38,27 @@ export function CohortLevelHistogram({
       bucket.rows.push(row);
       grouped.set(key, bucket);
     }
-    return [...grouped.entries()].map(([key, bucket]) => ({ key, ...bucket }));
+    return [...grouped.entries()]
+      .map(([key, bucket]) => ({ key, ...bucket }))
+      .sort((a, b) => Number(a.key.split(":")[0]) - Number(b.key.split(":")[0]));
   }, [rows]);
-  const highlightedLevel = rows.find((row) => row.studentId === highlightedStudentId)?.actualLevel;
-  const [selectedBucket, setSelectedBucket] = useState<string | null>(() => {
-    const bucket = buckets.find((item) => item.rows.some((row) => row.actualLevel === highlightedLevel));
-    return bucket?.key ?? buckets[0]?.key ?? null;
-  });
+  const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
+  const rosterRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (highlightedStudentId == null) return;
+    const yours = buckets.find((item) =>
+      item.rows.some((row) => row.studentId === highlightedStudentId),
+    );
+    if (yours) {
+      setSelectedBucket(yours.key);
+    }
+  }, [buckets, highlightedStudentId]);
   const currentBucket = buckets.find((bucket) => bucket.key === selectedBucket) ?? buckets[0];
   const visibleRows = currentBucket?.rows ?? rows;
-  const [showAll, setShowAll] = useState(false);
-  const shownRows = showAll || visibleRows.length <= 25 ? visibleRows : visibleRows.slice(0, 25);
+  useEffect(() => {
+    const node = rosterRef.current;
+    if (node) node.scrollTop = 0;
+  }, [selectedBucket, visibleRows]);
   const maxCount = Math.max(
     1,
     ...buckets.map((bucket) => bucket.rows.length),
@@ -54,7 +66,7 @@ export function CohortLevelHistogram({
 
   return (
     <section
-      className="cohort-histogram"
+      className={`cohort-histogram${compact ? " compact" : ""}`}
       aria-label={ar ? "توزيع مستويات الطلاب" : "Student level distribution"}
     >
       <header>
@@ -65,11 +77,13 @@ export function CohortLevelHistogram({
           <h2>
             {ar ? "توزيع الطلاب حسب المستوى" : "Students by current level"}
           </h2>
-          <p>
-            {ar
-              ? "اختر عمودًا لعرض أسماء الطلاب والمنتور وحالة التقدم."
-              : "Select a bar to see the students, their mentor, and pace status."}
-          </p>
+          {!compact && (
+            <p>
+              {ar
+                ? "اختر عمودًا لعرض أسماء الطلاب والمنتور وحالة التقدم."
+                : "Select a bar to see the students, their mentor, and pace status."}
+            </p>
+          )}
         </div>
         <span className="cohort-histogram-total">
           {rows.length}{" "}
@@ -88,14 +102,16 @@ export function CohortLevelHistogram({
             {buckets.map((bucket) => {
               const count = bucket.rows.length;
               const selected = currentBucket?.key === bucket.key;
+              const yours = bucket.rows.some((row) => row.studentId === highlightedStudentId);
               return (
                 <button
                   type="button"
-                  className={`cohort-level-bar${selected ? " selected" : ""}`}
+                  className={`cohort-level-bar${selected ? " selected" : ""}${yours ? " yours" : ""}`}
                   key={bucket.key}
                   aria-pressed={selected}
-                  aria-label={`${ar ? "المستوى" : "Level"} ${bucket.label}: ${count} ${ar ? "طالب" : count === 1 ? "student" : "students"}`}
-                  onClick={() => { setSelectedBucket(bucket.key); setShowAll(false); }}
+                  aria-current={yours ? "true" : undefined}
+                  aria-label={`${ar ? "المستوى" : "Level"} ${bucket.label}: ${count} ${ar ? "طالب" : count === 1 ? "student" : "students"}${yours ? (ar ? "، مستواك" : ", your level") : ""}`}
+                  onClick={() => setSelectedBucket(bucket.key)}
                 >
                   <span className="cohort-level-count">{count}</span>
                   <span className="cohort-level-bar-track">
@@ -105,12 +121,15 @@ export function CohortLevelHistogram({
                       }}
                     />
                   </span>
-                  <b>{bucket.label}</b>
+                  <b>
+                    {bucket.label}
+                    {yours ? <i>{ar ? "أنت" : "you"}</i> : null}
+                  </b>
                 </button>
               );
             })}
           </div>
-          <div className="cohort-level-roster" aria-live="polite">
+          {!compact && <div className="cohort-level-roster" aria-live="polite">
             <div className="cohort-level-roster-heading">
               <b>
                 {currentBucket ? `${ar ? "المستوى" : "Level"} ${currentBucket.label}` : ar ? "كل الطلاب" : "All students"}
@@ -124,17 +143,22 @@ export function CohortLevelHistogram({
                     : "students"}
               </span>
             </div>
-            <div className="cohort-level-roster-grid">
-              {shownRows.map((student) => {
+            <div
+              className="cohort-level-roster-grid"
+              ref={rosterRef}
+              tabIndex={visibleRows.length > 3 ? 0 : undefined}
+              aria-label={ar ? "طلاب هذا المستوى" : "Students at this level"}
+            >
+              {visibleRows.map((student) => {
                 const mentor = findAssignedMentor(student, accounts, mentors);
                 const content = (
                   <>
                     <span className="cohort-level-student-name">
                       <b>{student.displayName || student.login}</b>
                       <small>@{student.login}</small>
-                    </span>
-                    <span className="cohort-level-mentor">
-                      {mentor?.name ?? (ar ? "غير مسند" : "Unassigned")}
+                      <em className="cohort-level-mentor">
+                        {mentor?.name ?? (ar ? "غير مسند" : "Unassigned")}
+                      </em>
                     </span>
                     <span
                       className={`status-badge ${student.paceStatus.toLowerCase()}`}
@@ -163,8 +187,7 @@ export function CohortLevelHistogram({
                 );
               })}
             </div>
-            {visibleRows.length > 25 && <button className="cohort-level-view-all" type="button" onClick={() => setShowAll((value) => !value)}>{showAll ? (ar ? 'عرض أول 25' : 'Show first 25') : `${ar ? 'عرض الكل' : 'View all'} ${visibleRows.length}`}</button>}
-          </div>
+          </div>}
         </>
       ) : (
         <p className="analysis-empty">

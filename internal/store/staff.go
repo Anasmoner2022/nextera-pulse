@@ -86,3 +86,43 @@ func (db *DB) FindIdentityByLogin(ctx context.Context, login string) (*StaffMemb
 	member.PulseRole = PulseRoleFor(member.SourceRole)
 	return &member, nil
 }
+
+func finishIdentity(member *StaffMember, firstName, lastName string) *StaffMember {
+	member.DisplayName = strings.TrimSpace(firstName + " " + lastName)
+	if member.DisplayName == "" {
+		member.DisplayName = member.Login
+	}
+	member.PulseRole = PulseRoleFor(member.SourceRole)
+	return member
+}
+
+// FindIdentityByPulseRole returns one synced 01Edu person for that dashboard role.
+func (db *DB) FindIdentityByPulseRole(ctx context.Context, pulseRole string) (*StaffMember, error) {
+	var roleClause string
+	switch strings.TrimSpace(strings.ToLower(pulseRole)) {
+	case "manager":
+		roleClause = `s.source_role = 'admin'`
+	case "mentor":
+		roleClause = `s.source_role = 'admin campus'`
+	case "student":
+		roleClause = `s.source_role NOT IN ('admin', 'admin campus')`
+	default:
+		return nil, nil
+	}
+	query := db.Rebind(`SELECT s.id, s.source_user_id, s.login, COALESCE(s.first_name, ''), COALESCE(s.last_name, ''), COALESCE(s.email, ''), COALESCE(s.source_role, '')
+		FROM students s
+		LEFT JOIN student_events se ON se.student_id = s.id
+		WHERE ` + roleClause + `
+		ORDER BY CASE WHEN se.student_id IS NULL THEN 1 ELSE 0 END, s.login
+		LIMIT 1`)
+	var member StaffMember
+	var firstName, lastName string
+	err := db.QueryRowContext(ctx, query).Scan(&member.StudentID, &member.SourceUserID, &member.Login, &firstName, &lastName, &member.Email, &member.SourceRole)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return finishIdentity(&member, firstName, lastName), nil
+}

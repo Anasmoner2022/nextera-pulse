@@ -1,0 +1,2294 @@
+/* Dashboard visual system. Loaded last so it wins over styles/motion. */
+
+:root {
+  --header-h: 56px;
+  --bottom-nav-h: 64px;
+  --rail: 232px;
+  --page-pad: 40px;
+  --section-gap: 36px;
+  --type-display: 2.5rem;
+  --type-title: 1.25rem;
+  --type-body: 0.9375rem;
+  --type-meta: 0.75rem;
+  --type-kpi: 2.5rem;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --header-h: 52px;
+    --page-pad: 20px;
+    --section-gap: 28px;
+    --type-display: 1.75rem;
+    --type-title: 1.125rem;
+    --type-body: 0.875rem;
+    --type-meta: 0.6875rem;
+    --type-kpi: 1.875rem;
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root {
+  background: var(--bg);
+}
+
+.app-shell,
+.app-shell .main-area,
+.app-shell .content,
+.app-shell .table-panel,
+.app-shell .manager-overview,
+.app-shell .manager-dashboard-sections,
+.app-shell .mentor-dashboard-sections,
+.app-shell .overview-grid,
+.app-shell .stats-grid,
+.app-shell .manager-summary-grid {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-shell,
+.app-shell .main-area,
+.app-shell .content {
+  background: var(--bg);
+}
+
+.app-shell::before,
+.app-shell::after {
+  display: none !important;
+}
+
+.app-shell .sidebar {
+  width: var(--rail);
+  padding: 22px 18px 16px;
+  background: var(--bg);
+  border-inline-end: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.app-shell .brand {
+  gap: 10px;
+  padding: 0 4px 28px;
+  background: transparent;
+  border: 0;
+}
+
+.app-shell .brand-copy b {
+  font: 800 13px/1 Manrope, Cairo, sans-serif;
+  letter-spacing: 0.18em;
+}
+
+.app-shell .brand-copy small {
+  margin-top: 4px;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+
+.app-shell .workspace-label {
+  padding: 0 4px 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.app-shell .cohort-card {
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 4px 18px;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0;
+}
+
+.app-shell .cohort-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.app-shell .nav-list {
+  gap: 2px;
+  margin-top: 16px;
+}
+
+.app-shell .nav-item {
+  height: auto;
+  min-height: 40px;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 550;
+  transform: none !important;
+}
+
+.app-shell .nav-item::after,
+.app-shell .nav-item.active::after {
+  content: none !important;
+  display: none !important;
+}
+
+.app-shell .nav-item:hover,
+.app-shell .nav-item:focus,
+.app-shell .nav-item:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+  color: var(--text);
+  transform: none !important;
+}
+
+.app-shell .nav-item.active,
+.app-shell .nav-item.active:hover,
+.app-shell .nav-item.active:focus,
+.app-shell .nav-item.active:focus-visible {
+  background: transparent !important;
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--mint) !important;
+}
+
+.app-shell[dir="rtl"] .nav-item.active,
+.app-shell[dir="rtl"] .nav-item.active:hover,
+.app-shell[dir="rtl"] .nav-item.active:focus,
+.app-shell[dir="rtl"] .nav-item.active:focus-visible {
+  box-shadow: inset -3px 0 0 var(--mint) !important;
+}
+
+.app-shell .nav-item.active > span:first-child,
+.app-shell .nav-item.active svg {
+  color: var(--mint);
+}
+
+.app-shell .sidebar-bottom .user-card,
+.app-shell .user-card {
+  gap: 10px;
+  padding: 16px 2px 4px;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+.app-shell .user-card b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.app-shell .sidebar-bottom .signout {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-shell .sidebar-bottom .signout:hover,
+.app-shell .sidebar-bottom .signout:focus-visible {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.app-shell .logout-link {
+  display: none;
+}
+
+.app-shell .main-area {
+  margin-inline-start: var(--rail);
+}
+
+.app-shell[dir="rtl"] .main-area {
+  margin-inline-start: 0;
+  margin-inline-end: var(--rail);
+}
+
+.app-shell.sidebar-hidden .sidebar {
+  transform: translateX(-102%);
+  visibility: hidden;
+}
+
+.app-shell[dir="rtl"].sidebar-hidden .sidebar {
+  transform: translateX(102%);
+}
+
+.app-shell.sidebar-hidden .main-area,
+.app-shell[dir="rtl"].sidebar-hidden .main-area {
+  margin-inline: 0;
+}
+
+.app-shell .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--header-h);
+  padding: 0 var(--page-pad);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  backdrop-filter: blur(12px);
+}
+
+.app-shell .sidebar-toggle,
+.app-shell .icon-button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-shell .icon-button:hover,
+.app-shell .sidebar-toggle:hover {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.app-shell .breadcrumb {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-shell .breadcrumb b {
+  color: var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+}
+
+.app-shell .content {
+  max-width: 1280px;
+  padding: 28px var(--page-pad) 48px;
+}
+
+.app-shell .page-heading {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  margin: 0 0 28px;
+}
+
+.app-shell .page-heading h1,
+.app-shell .manager-overview-intro h2 {
+  margin: 0;
+  color: var(--text);
+  font: 750 var(--type-display) / 1.1 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.045em;
+  overflow-wrap: break-word;
+}
+
+.app-shell .page-heading p,
+.app-shell .manager-overview-intro p,
+.app-shell .table-heading p,
+.app-shell .pulse-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+.app-shell .eyebrow {
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.app-shell .stats-grid,
+.app-shell .manager-summary-grid,
+.app-shell .mentor-workspace-metrics,
+.app-shell .pulse-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 var(--section-gap);
+  padding: 18px 0;
+  overflow: visible;
+  border: 0;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-shell .mentor-workspace-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.app-shell .pulse-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.app-shell .stat-card,
+.app-shell .manager-metric,
+.app-shell .mentor-workspace-metrics > article,
+.app-shell .pulse-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+  gap: 6px;
+  padding: 4px 24px 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.app-shell .stat-card + .stat-card,
+.app-shell .manager-metric + .manager-metric,
+.app-shell .mentor-workspace-metrics > article + article,
+.app-shell .pulse-stat + .pulse-stat {
+  padding-inline-start: 24px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .stat-label,
+.app-shell .manager-metric small,
+.app-shell .pulse-stat small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--type-meta);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  overflow-wrap: break-word;
+  white-space: nowrap;
+}
+
+.app-shell .stat-icon,
+.app-shell .manager-metric-icon {
+  display: grid;
+  flex: 0 0 16px;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  font-size: 0;
+  color: currentColor;
+}
+
+.app-shell .stat-icon.mint,
+.app-shell .stat-icon.green,
+.app-shell .manager-metric.green .manager-metric-icon,
+.app-shell .manager-metric.mint .manager-metric-icon {
+  color: var(--mint);
+}
+
+.app-shell .stat-icon.amber,
+.app-shell .manager-metric.amber .manager-metric-icon {
+  color: #e0b45c;
+}
+
+.app-shell .stat-icon.slate {
+  color: var(--muted);
+}
+
+.app-shell .manager-metric.blue .manager-metric-icon {
+  color: #7eb7d6;
+}
+
+.app-shell .stat-icon svg,
+.app-shell .manager-metric-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.app-shell .stat-card strong,
+.app-shell .manager-metric strong,
+.app-shell .mentor-workspace-metrics strong,
+.app-shell .pulse-stat b {
+  display: block;
+  grid-column: 1;
+  grid-row: auto;
+  margin: 0;
+  color: var(--text);
+  font: 700 var(--type-kpi) / 1 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell .stat-card > small {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+.app-shell .stat-card > small,
+.app-shell .manager-metric > div > span,
+.app-shell .pulse-stat span,
+.app-shell .mentor-workspace-metrics small {
+  color: var(--muted);
+  font-size: var(--type-meta);
+  font-weight: 500;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.app-shell .manager-metric > div {
+  display: contents;
+}
+
+.app-shell .stat-spark {
+  display: none;
+}
+
+.app-shell .pulse-stat-ring {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 4px 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) var(--p, 0%), color-mix(in srgb, var(--line) 80%, transparent) 0);
+}
+
+.app-shell .pulse-stat-ring::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 54px;
+  height: 54px;
+  border-radius: inherit;
+  background: var(--bg);
+}
+
+.app-shell .pulse-stat-ring b {
+  grid-area: 1 / 1;
+  z-index: 1;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.app-shell .pulse-stat-months {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .pulse-stat-months li {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-stat-months li.done {
+  background: var(--mint);
+}
+
+.app-shell .pulse-stat-months li.now {
+  height: 8px;
+  background: #f0d36a;
+}
+
+.app-shell .pulse-home,
+.app-shell .pulse-page,
+.app-shell .manager-overview,
+.app-shell .manager-dashboard-sections,
+.app-shell .mentor-dashboard-sections,
+.app-shell .mentor-workspace-view {
+  display: grid;
+  gap: var(--section-gap);
+  min-width: 0;
+}
+
+.app-shell .pulse-split,
+.app-shell .pulse-snippets,
+.app-shell .pulse-you-body,
+.app-shell .pulse-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 0.9fr);
+  gap: 0 40px;
+  min-width: 0;
+}
+
+.app-shell .pulse-you,
+.app-shell .pulse-cohort,
+.app-shell .pulse-card,
+.app-shell .table-panel,
+.app-shell .overview-card,
+.app-shell .analysis-card,
+.app-shell .manager-mentor-card,
+.app-shell .manager-overview-intro,
+.app-shell .assignment-alert {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.app-shell .pulse-you-pace,
+.app-shell .pulse-you-side,
+.app-shell .pulse-card {
+  min-width: 0;
+  padding: 0;
+}
+
+.app-shell .pulse-you-side {
+  padding-inline-start: 32px;
+  border-inline-start: 1px solid var(--line);
+  background: transparent;
+}
+
+.app-shell .pulse-you-pace h3,
+.app-shell .pulse-you-side h3,
+.app-shell .pulse-card h3,
+.app-shell .table-heading h2,
+.app-shell .cohort-histogram h2,
+.app-shell .manager-section-heading h2 {
+  margin: 0 0 10px;
+  color: var(--text);
+  font: 700 var(--type-title) / 1.25 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.app-shell .pulse-you-pace p,
+.app-shell .pulse-card p {
+  margin: 0 0 14px;
+  font-size: var(--type-body);
+  line-height: 1.55;
+}
+
+.app-shell .pulse-see-more {
+  min-height: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-person-list,
+.app-shell .pulse-team-list,
+.app-shell .pulse-notes,
+.app-shell .pulse-gap-list,
+.app-shell .pulse-path {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .pulse-person-list button,
+.app-shell .pulse-team-list button,
+.app-shell .pulse-gap-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.app-shell .pulse-person-list li:first-child button,
+.app-shell .pulse-team-list li:first-child button,
+.app-shell .pulse-gap-list li:first-child button {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.app-shell .pulse-person-list button {
+  justify-content: flex-start;
+}
+
+.app-shell .pulse-person-list b,
+.app-shell .pulse-team-list b,
+.app-shell .pulse-notes b {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-person-list small,
+.app-shell .pulse-team-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-shell .pulse-status-pill {
+  display: inline-flex;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-status-pill.on { color: #6fd4c2; }
+.app-shell .pulse-status-pill.watch { color: #e0b45c; }
+.app-shell .pulse-status-pill.progress { color: #7eb7d6; }
+
+.app-shell .pulse-mentor-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.app-shell .pulse-you-side blockquote {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .pulse-track {
+  overflow: visible;
+}
+
+.app-shell .pulse-track-bar {
+  position: relative;
+  height: 6px;
+  overflow: visible;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-track-fill {
+  display: block;
+  height: 6px;
+  border-radius: inherit;
+  background: var(--mint);
+}
+
+.app-shell .pulse-track-tick,
+.app-shell .pulse-track-you {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.app-shell .pulse-track-tick {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.app-shell .pulse-track-tick.expected {
+  height: 14px;
+  background: #e0b45c;
+}
+
+.app-shell .pulse-track-you {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 2px var(--surface);
+  z-index: 1;
+}
+
+.app-shell .pulse-track-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-shell .pulse-person-panel {
+  width: min(680px, calc(100vw - 32px));
+  height: auto;
+  max-height: min(85dvh, 760px);
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg) !important;
+  box-shadow: none;
+}
+
+.app-shell .pulse-person-panel .detail-header {
+  height: auto;
+  min-height: 0;
+  padding: 18px 24px;
+}
+
+.app-shell .pulse-person-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 0;
+  min-width: 0;
+  padding: 8px 24px 20px;
+}
+
+.app-shell .pulse-person-grid > section {
+  min-width: 0;
+}
+
+.app-shell .pulse-person-grid > section + section {
+  padding-inline-start: 28px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .pulse-person-grid h3 {
+  margin: 0 0 12px;
+  font: 700 1rem / 1.3 Manrope, Cairo, sans-serif;
+}
+
+.app-shell .pulse-person-grid .status-badge {
+  margin: 0 0 12px;
+}
+
+.app-shell .pulse-person-grid dl,
+.app-shell .pulse-meta-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.app-shell .pulse-person-grid dl > div,
+.app-shell .pulse-meta-list > div {
+  display: grid;
+  gap: 3px;
+}
+
+.app-shell .pulse-person-grid dt,
+.app-shell .pulse-meta-list dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-shell .pulse-person-grid dd,
+.app-shell .pulse-meta-list dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .pulse-person-panel .pulse-track {
+  margin: 4px 0 14px;
+}
+
+.app-shell .pulse-person-panel .pulse-track-caption {
+  display: none;
+}
+
+.app-shell .student-detail-actions {
+  padding: 0 24px 20px;
+}
+
+.app-shell .manager-overview-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.app-shell .manager-overview-intro + .manager-summary-grid {
+  margin-top: 0;
+}
+
+.app-shell .overview-grid,
+.app-shell .manager-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 40px;
+  overflow: visible;
+  border: 0;
+}
+
+.app-shell .manager-analysis-grid {
+  align-items: start;
+  gap: 36px 48px;
+}
+
+.app-shell .overview-card .attention-row-preview {
+  min-height: 0;
+  padding: 8px 0;
+  gap: 10px;
+}
+
+.app-shell .overview-card .attention-row-preview .attention-reason,
+.app-shell .overview-card .attention-row-preview .attention-arrow {
+  display: none;
+}
+
+.app-shell .overview-grid > .overview-card + .overview-card {
+  padding-inline-start: 32px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .manager-analysis-grid > .analysis-card {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app-shell .manager-analysis-grid .analysis-card-heading {
+  align-items: flex-end;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .pace-chart-body {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.app-shell .pace-mix-track {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pace-mix-seg {
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--mint);
+}
+
+.app-shell .pace-mix-seg.selected {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+}
+
+.app-shell .pace-legend {
+  display: grid;
+  gap: 0;
+}
+
+.app-shell .pace-legend-row,
+.app-shell .pace-legend-row:hover,
+.app-shell .pace-legend-row.selected {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 2.25rem 2.4rem;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted);
+  text-align: start;
+  transform: none !important;
+}
+
+.app-shell .pace-legend-row:first-child {
+  border-top: 0;
+}
+
+.app-shell .pace-legend-row.selected {
+  color: var(--text);
+}
+
+.app-shell .pace-legend-row > span:first-child {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .pace-legend-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pace-legend-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.app-shell .pace-legend-row b {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.app-shell .pace-legend-row small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.app-shell .analysis-card-heading > span {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.app-shell .level-average-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 16px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  background: transparent;
+}
+
+.app-shell .level-average-pair > button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 16px 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+  text-align: start;
+  transform: none !important;
+}
+
+.app-shell .level-average-pair > button + button {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .level-average-pair > button:hover,
+.app-shell .level-average-pair > button:focus-visible {
+  background: transparent !important;
+  transform: none !important;
+}
+
+.app-shell .level-average-pair > button.selected {
+  border-bottom-color: var(--mint);
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell .analysis-drilldown {
+  align-content: start;
+  gap: 0;
+  margin-top: 8px;
+  padding-top: 0;
+  max-height: calc(3 * 52px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.app-shell .analysis-drilldown > button {
+  min-height: 52px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.app-shell .analysis-drilldown > button:hover:not(:disabled),
+.app-shell .analysis-drilldown > button:focus-visible {
+  background: transparent !important;
+  transform: none !important;
+}
+
+.app-shell .author-chart-row,
+.app-shell .author-chart-row:hover,
+.app-shell .author-chart-row.selected {
+  padding: 8px 0;
+  border-radius: 0;
+  background: transparent !important;
+  transform: none !important;
+}
+
+.app-shell .author-chart-rank {
+  border-radius: 8px;
+}
+
+.app-shell .analysis-drilldown::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.app-shell .analysis-drilldown:focus-visible {
+  outline: 2px solid #27b394;
+  outline-offset: 2px;
+}
+
+.app-shell .manager-mentor-grid,
+.app-shell .team-mentor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)) !important;
+  gap: 20px 32px !important;
+}
+
+.app-shell .manager-mentor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 12px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .manager-rate-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .manager-rate-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mint), #78e860);
+}
+
+.app-shell .filter-bar {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app-shell .search-box,
+.app-shell .filter-bar select {
+  min-width: min(100%, 180px);
+  min-height: 40px;
+  border-color: var(--line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.app-shell .project-progress-filters {
+  margin: 0;
+}
+
+.app-shell .project-progress-filters .search-box {
+  max-width: none;
+  flex: 1 1 240px;
+}
+
+.app-shell .project-progress-filters select {
+  flex: 0 1 240px;
+}
+
+.app-shell .overview-section-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 28px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-shell .overview-section-tabs > button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  flex: none;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 8px 10px;
+  overflow: visible;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  transform: none !important;
+}
+
+.app-shell .overview-section-tabs > button > span {
+  display: grid;
+  color: inherit;
+  font-size: 0;
+}
+
+.app-shell .overview-section-tabs > button > b {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .overview-section-tabs > button:hover,
+.app-shell .overview-section-tabs > button:focus-visible {
+  color: var(--text);
+}
+
+.app-shell .overview-section-tabs > button.active,
+.app-shell .overview-section-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--mint);
+  background: transparent !important;
+  color: var(--text);
+}
+
+.app-shell .table-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.app-shell .table-panel table {
+  width: 100%;
+  table-layout: auto !important;
+}
+
+.app-shell .table-panel th,
+.app-shell .table-panel td {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+}
+
+.app-shell .table-panel th {
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-shell .table-scroll {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint) 42%, var(--line))
+    color-mix(in srgb, var(--soft) 80%, transparent);
+}
+
+.app-shell .table-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.app-shell .table-scroll::-webkit-scrollbar-track {
+  margin: 0 4px 2px;
+  background: color-mix(in srgb, var(--soft) 70%, transparent);
+  border-radius: 99px;
+}
+
+.app-shell .table-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--mint) 38%, var(--line));
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background-clip: padding-box;
+}
+
+.app-shell .table-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--mint);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.app-shell .table-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.app-shell .table-panel thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+
+.app-shell .table-panel th:first-child,
+.app-shell .table-panel td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: 8px 0 12px -8px color-mix(in srgb, var(--bg) 88%, #000);
+}
+
+.app-shell .table-panel thead th:first-child {
+  z-index: 3;
+}
+
+.app-shell[dir="rtl"] .table-panel th:first-child,
+.app-shell[dir="rtl"] .table-panel td:first-child {
+  left: auto;
+  right: 0;
+  box-shadow: -8px 0 12px -8px color-mix(in srgb, var(--bg) 88%, #000);
+}
+
+.app-shell .cohort-histogram {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.app-shell .cohort-histogram header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.app-shell .cohort-histogram header p {
+  max-width: 42rem;
+}
+
+.app-shell .cohort-histogram-chart {
+  display: flex;
+  gap: 6px;
+  min-height: 180px;
+  overflow: visible;
+}
+
+.app-shell .cohort-level-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+}
+
+.app-shell .cohort-level-bar.yours i {
+  background: #f0d36a;
+}
+
+.app-shell .cohort-level-roster-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0;
+  max-height: calc(3 * 77px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.app-shell .cohort-level-roster-grid::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.app-shell .cohort-level-roster-grid:focus-visible {
+  outline: 2px solid #27b394;
+  outline-offset: 2px;
+}
+
+.app-shell .cohort-level-student {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.app-shell .cohort-level-student-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.app-shell .cohort-level-student-name b,
+.app-shell .cohort-level-student-name small,
+.app-shell .cohort-level-mentor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .cohort-level-mentor {
+  max-width: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.app-shell .cohort-level-student.highlighted,
+.app-shell .cohort-level-student:hover {
+  background: transparent;
+}
+
+.app-shell .cohort-level-view-all {
+  min-height: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.app-shell .pulse-filter button {
+  min-height: 0;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-shell .pulse-filter button[aria-pressed="true"] {
+  border-bottom-color: var(--mint);
+  background: transparent;
+  color: var(--text);
+}
+
+.app-shell .scope-filter {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  min-height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.app-shell .scope-filter button {
+  min-height: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.app-shell .scope-filter button + button {
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .scope-filter button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mint) 16%, transparent);
+  color: var(--text);
+}
+
+.app-shell .setting-action,
+.app-shell .primary-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+}
+
+.app-shell .page-footer {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .mobile-account,
+.app-shell .account-sheet,
+.app-shell .account-sheet-backdrop {
+  display: none;
+}
+
+.app-shell .pulse-path-board,
+.app-shell .pulse-card-wide {
+  grid-column: 1 / -1;
+}
+
+.app-shell .pulse-path-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.app-shell .pulse-path-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-shell .pulse-path-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-shell .pulse-path-legend li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-path-legend .done::before { background: var(--mint); }
+.app-shell .pulse-path-legend .now::before { background: #f0d36a; }
+.app-shell .pulse-path-legend .ahead::before { background: var(--line); }
+.app-shell .pulse-path-legend .gate::before {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--mint);
+  border-radius: 2px;
+  background: transparent;
+}
+
+.app-shell .pulse-path-rail {
+  display: flex;
+  margin: 0 0 28px;
+  padding: 8px 0 18px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.app-shell .pulse-path-rail li {
+  position: relative;
+  display: grid;
+  flex: 1 0 56px;
+  justify-items: center;
+  gap: 8px;
+  min-width: 56px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.app-shell .pulse-path-rail li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 10px);
+  right: calc(-50% + 10px);
+  height: 2px;
+  background: var(--line);
+}
+
+.app-shell .pulse-path-dot {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line);
+  border-radius: 99px;
+  background: var(--bg);
+}
+
+.app-shell .pulse-path-rail .done .pulse-path-dot {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.app-shell .pulse-path-rail .now .pulse-path-dot {
+  width: 16px;
+  height: 16px;
+  border-color: #f0d36a;
+  background: #f0d36a;
+}
+
+.app-shell .pulse-path-dot.gate {
+  border-radius: 2px;
+}
+
+.app-shell .pulse-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .pulse-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 20px;
+}
+
+.app-shell .pulse-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 17px;
+  width: 1px;
+  background: var(--line);
+}
+
+.app-shell .pulse-timeline-node {
+  display: grid;
+  z-index: 1;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.app-shell .pulse-timeline .done .pulse-timeline-node {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: #08342c;
+}
+
+.app-shell .pulse-timeline .now .pulse-timeline-node {
+  border-color: #f0d36a;
+  background: #f0d36a;
+  color: #08342c;
+}
+
+.app-shell .pulse-timeline-node.gate {
+  border-radius: 8px;
+}
+
+.app-shell .pulse-timeline article {
+  max-width: 560px;
+  min-width: 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-shell .pulse-timeline article header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.app-shell .pulse-timeline article header b {
+  font-size: 14px;
+}
+
+.app-shell .pulse-timeline article header em {
+  color: #f0d36a;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.app-shell .pulse-timeline article header em.passed {
+  color: var(--mint);
+}
+
+.app-shell .pulse-checkpoint-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--mint) 40%, var(--line));
+  border-radius: 99px;
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.app-shell .pulse-timeline dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 8px 0 0;
+}
+
+.app-shell .pulse-timeline dl > div {
+  display: grid;
+  gap: 2px;
+}
+
+.app-shell .pulse-timeline dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.app-shell .pulse-timeline dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-timeline-meter {
+  position: relative;
+  height: 6px;
+  margin-top: 12px;
+  overflow: visible;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-timeline-meter .fill {
+  display: block;
+  height: 6px;
+  border-radius: inherit;
+  background: var(--mint);
+}
+
+.app-shell .pulse-timeline-meter .mark {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.app-shell .pulse-timeline-meter .mark.exp {
+  height: 14px;
+  background: #e0b45c;
+}
+
+.app-shell .pulse-timeline .ahead article {
+  opacity: 0.7;
+}
+
+.app-shell .pulse-month-bars {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  min-height: 140px;
+}
+
+.app-shell .pulse-month-bars > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 36px;
+}
+
+.app-shell .pulse-month-bars span {
+  display: block;
+  width: 22px;
+  min-height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: var(--mint);
+}
+
+.app-shell .pulse-month-bars small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.app-shell .pulse-gap-list b {
+  flex: 0 0 2.75rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.app-shell .pulse-gap-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  background: var(--line);
+}
+
+.app-shell .pulse-gap-bar em {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  background: var(--mint);
+}
+
+.app-shell .pulse-gap-bar em.behind {
+  background: #c56b63;
+}
+
+.app-shell .student-detail-panel,
+.app-shell .pulse-person-panel {
+  background: var(--bg);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.mobile-account,
+.account-sheet,
+.account-sheet-backdrop {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .mobile-bottom-nav,
+  .mobile-more-menu,
+  .account-sheet,
+  .account-sheet-backdrop {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1100px) {
+  .app-shell .stats-grid,
+  .app-shell .manager-summary-grid,
+  .app-shell .mentor-workspace-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-shell .stat-card:nth-child(n + 3),
+  .app-shell .manager-metric:nth-child(n + 3),
+  .app-shell .mentor-workspace-metrics > article:nth-child(n + 3) {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .app-shell .stat-card:nth-child(3),
+  .app-shell .manager-metric:nth-child(3),
+  .app-shell .mentor-workspace-metrics > article:nth-child(3) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+}
+
+@media (max-width: 760px) {
+  .app-shell .overview-grid,
+  .app-shell .manager-analysis-grid,
+  .app-shell .pulse-split,
+  .app-shell .pulse-snippets,
+  .app-shell .pulse-you-body,
+  .app-shell .pulse-work {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .app-shell .pulse-person-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .app-shell .pulse-person-grid > section + section {
+    padding-inline-start: 0;
+    padding-top: 16px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .app-shell .pulse-you-side,
+  .app-shell .overview-grid > .overview-card + .overview-card {
+    padding-inline-start: 0;
+    padding-top: 0;
+    border-inline-start: 0;
+  }
+
+  html:has(.app-shell),
+  body:has(.app-shell) {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .sidebar,
+  .sidebar-collapse,
+  .sidebar-show-toggle,
+  .sidebar-scrim {
+    display: none !important;
+  }
+
+  .app-shell .main-area,
+  .app-shell.sidebar-hidden .main-area,
+  .app-shell[dir="rtl"] .main-area,
+  .app-shell[dir="rtl"].sidebar-hidden .main-area {
+    height: 100%;
+    min-height: 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    margin-inline: 0;
+    padding-top: var(--header-h);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-shell .detail-backdrop.student-detail-backdrop {
+    justify-content: stretch;
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .app-shell .pulse-person-panel {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .topbar,
+  .app-shell > .main-area > .topbar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 70;
+    height: var(--header-h);
+    min-height: var(--header-h);
+    padding: 0 16px;
+    animation: none;
+    transform: none;
+  }
+
+  .app-shell .sidebar-toggle {
+    display: none;
+  }
+
+  .breadcrumb {
+    min-width: 0;
+  }
+
+  .breadcrumb > b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .content,
+  .app-shell .content {
+    width: 100%;
+    padding: var(--page-pad) var(--page-pad) calc(var(--bottom-nav-h) + 20px + env(safe-area-inset-bottom));
+  }
+
+  .app-shell .pulse-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .app-shell .pulse-stat span {
+    display: none;
+  }
+
+  .app-shell .pulse-stat-ring {
+    width: 52px;
+    height: 52px;
+  }
+
+  .app-shell .pulse-stat-ring::before {
+    width: 38px;
+    height: 38px;
+  }
+
+  .app-shell .stat-card,
+  .app-shell .manager-metric,
+  .app-shell .pulse-stat {
+    padding-inline-end: 12px;
+  }
+
+  .app-shell .stat-card + .stat-card,
+  .app-shell .manager-metric + .manager-metric,
+  .app-shell .pulse-stat + .pulse-stat {
+    padding-inline-start: 12px;
+  }
+
+  .mobile-bottom-nav,
+  .app-shell > .mobile-bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    display: flex;
+    justify-content: space-around;
+    gap: 0;
+    padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
+    overflow: visible;
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    box-shadow: none;
+    backdrop-filter: blur(12px);
+    animation: none;
+    transform: none;
+  }
+
+  .mobile-bottom-nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .mobile-bottom-nav button.active {
+    background: transparent;
+    color: var(--text);
+  }
+
+  .mobile-bottom-nav button > b {
+    overflow: visible;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .mobile-account {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .account-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 75;
+    display: block;
+    border: 0;
+    background: rgb(8 20 22 / 46%);
+  }
+
+  .account-sheet {
+    position: fixed;
+    z-index: 76;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    right: 12px;
+    bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom));
+    left: 12px;
+    max-height: min(68dvh, 520px);
+    overflow: hidden;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    box-shadow: none;
+  }
+
+  .account-sheet-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .account-sheet-links {
+    display: grid;
+    gap: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .account-sheet-links button,
+  .account-sheet-logout {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: start;
+  }
+
+  .account-sheet-logout {
+    border-top: 1px solid var(--line);
+    color: #c56b63;
+  }
+
+  .student-mobile-list {
+    display: grid;
+  }
+
+  .table-scroll {
+    display: none;
+  }
+
+  [dir="rtl"] .pulse-timeline li:not(:last-child)::before {
+    right: 17px;
+    left: auto;
+  }
+}
+
+.app-shell .team-mentor-section > header > small {
+  flex: 0 1 16rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .team-mentor-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.app-shell .team-capacity-track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .team-capacity-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mint), #78e860);
+}
+
+.app-shell .mentor-picker-option-info > i {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .mentor-picker-option-info > i em {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mint), #78e860);
+}
+
+.app-shell .team-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 28px;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+}
+
+.app-shell .team-summary-strip article {
+  padding: 0 20px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+}
+
+.app-shell .team-summary-strip article + article {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.app-shell .team-assignment-filters button,
+.app-shell .team-assignment-filters button.active {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-shell .team-assignment-filters button.active {
+  border-bottom-color: var(--mint);
+}
+
+.app-shell .project-student-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 16px 14px;
+}
+
+.app-shell .project-student-meter {
+  margin: 0;
+  height: 5px;
+}
+
+.app-shell .project-completion-details {
+  align-content: start;
+  align-self: start;
+  gap: 12px;
+  margin-top: 0;
+  padding-top: 12px;
+}
+
+.app-shell .project-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.app-shell .project-completion-toggle {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #168f79;
+}
+
+.app-shell .project-completion-toggle:hover {
+  transform: none;
+  border-color: transparent;
+  background: transparent;
+  color: #127a66;
+}
+
+.app-shell .project-card-actions .setting-action {
+  margin-inline-start: auto;
+}
+
+html[data-theme="dark"] .app-shell .project-completion-toggle {
+  color: #62d4b6;
+}
+
+html[data-theme="dark"] .app-shell .project-completion-toggle:hover {
+  color: #8ae4cc;
+}
+
+.app-shell .intervention-item .follow-up-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.app-shell .intervention-item .follow-up-meta b {
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+.app-shell .intervention-item .follow-up-meta .follow-up-role {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--mint);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.app-shell .intervention-item .follow-up-meta .follow-up-role-redundant {
+  display: none;
+}
+
+.app-shell .intervention-item .follow-up-meta time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

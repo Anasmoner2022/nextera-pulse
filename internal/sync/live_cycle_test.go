@@ -25,6 +25,10 @@ type fakeLive struct {
 	labelErr     error
 	usedCatalog  *bool
 	eventProgess []zeroone.LiveProgress
+	groups       []zeroone.LiveGroup
+	groupsErr    error
+	audits       []zeroone.LiveAudit
+	auditsErr    error
 }
 
 func (f fakeLive) AllEventUsers(context.Context, int) ([]zeroone.EventUser, error) {
@@ -63,6 +67,12 @@ func (f fakeLive) EventProjectProgress(context.Context, int, []string) ([]zeroon
 }
 func (f fakeLive) RecordsForUsers(context.Context, []int64) ([]zeroone.LiveRecord, error) {
 	return f.records, f.recordsErr
+}
+func (f fakeLive) EventGroups(context.Context, int) ([]zeroone.LiveGroup, error) {
+	return f.groups, f.groupsErr
+}
+func (f fakeLive) EventAudits(context.Context, int, time.Time) ([]zeroone.LiveAudit, error) {
+	return f.audits, f.auditsErr
 }
 
 var pilotConfig = LiveCycleConfig{EventID: 97, Cohorts: []CohortLabel{{ID: 4, Label: "01 Coding - Second Cohort"}, {ID: 1, Label: "01 Coding - First Cohort"}}}
@@ -243,7 +253,7 @@ func TestRunLiveCycleBuildsTheRosterFrom01EduWithoutAnyImport(t *testing.T) {
 			{ID: 5, LabelID: 41, UserID: 13}, // labelled but not enrolled in event 97
 		},
 		profiles: []zeroone.LiveUser{
-			{ID: 10, Login: "alpha", FirstName: "Alpha", LastName: "One", Email: "a@example.com"},
+			{ID: 10, Login: "alpha", FirstName: "Alpha", LastName: "One", Email: "a@example.com", Phone: "+20100", DateOfBirth: ptrTime(time.Date(2004, 6, 15, 0, 0, 0, 0, time.UTC))},
 			{ID: 11, Login: "beta", FirstName: "Beta"},
 			{ID: 12, Login: "gamma"},
 			{ID: 13, Login: "delta"},
@@ -320,6 +330,10 @@ func TestRunLiveCycleBuildsTheRosterFrom01EduWithoutAnyImport(t *testing.T) {
 	if roles["mentor.one"] != "admin campus" || roles["manager.one"] != "admin" || roles["old.admin"] != "user" {
 		t.Fatalf("staff roles = %v", roles)
 	}
+	var phone string
+	if err := db.QueryRowContext(ctx, `SELECT phone FROM students WHERE login = 'alpha'`).Scan(&phone); err != nil || phone != "+20100" {
+		t.Fatalf("alpha phone %q (%v)", phone, err)
+	}
 	var snapshots int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM student_metric_snapshots`).Scan(&snapshots); err != nil || snapshots != 3 {
 		t.Fatalf("snapshots %d err %v", snapshots, err)
@@ -362,5 +376,121 @@ func TestSnapshotsUseTheConfiguredEventAndItsActiveTimeline(t *testing.T) {
 	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM student_metric_snapshots WHERE event_id <> $1`, event).Scan(&other)
 	if other != 0 {
 		t.Fatalf("%d snapshots written for another event", other)
+	}
+}
+
+func ptrTime(t time.Time) *time.Time { return &t }
+
+func TestRunLiveCycleStoresPhoneTeamsAndAudits(t *testing.T) {
+	db, err := store.Connect(pgtest.DSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	enrolled := time.Now().UTC().AddDate(0, 0, -200)
+	event97 := int64(97)
+	source := fakeLive{
+		users: []zeroone.EventUser{
+			{ID: 1, UserID: 10, CreatedAt: enrolled, Level: 30},
+			{ID: 2, UserID: 11, CreatedAt: enrolled, Level: 2},
+		},
+		labels: []zeroone.LiveLabel{
+			{ID: 41, Name: "01 Coding - Second Cohort", EventID: &event97},
+		},
+		members: []zeroone.LiveLabelUser{
+			{ID: 1, LabelID: 41, UserID: 10},
+			{ID: 2, LabelID: 41, UserID: 11},
+		},
+		profiles: []zeroone.LiveUser{
+			{ID: 10, Login: "alpha", FirstName: "Alpha", Phone: "+20100", DateOfBirth: ptrTime(time.Date(2004, 6, 15, 0, 0, 0, 0, time.UTC))},
+			{ID: 11, Login: "beta", FirstName: "Beta"},
+		},
+		groups: []zeroone.LiveGroup{{
+			ID: 9, Path: "/cairo/module/ascii-art", Status: "finished", EventID: 97,
+			Captains: []struct {
+				User *struct {
+					Login string `json:"login"`
+				} `json:"user"`
+			}{{User: &struct {
+				Login string `json:"login"`
+			}{Login: "alpha"}}},
+			GroupUsers: []zeroone.LiveGroupUser{
+				{UserID: 10, UserLogin: "alpha"},
+				{UserID: 11, UserLogin: "beta"},
+			},
+		}},
+		audits: []zeroone.LiveAudit{{
+			ID: 21, GroupID: 9, Grade: 1.1, CreatedAt: "2026-02-01T00:00:00Z",
+			Auditor: &struct {
+				Login string `json:"login"`
+			}{Login: "alpha"},
+			Group: &struct {
+				Path string `json:"path"`
+			}{Path: "/cairo/module/ascii-art"},
+			Auditee: &struct {
+				Login string `json:"login"`
+			}{Login: "beta"},
+		}},
+	}
+	report, err := RunLiveCycle(ctx, db, source, LiveCycleConfig{EventID: 97, Cohorts: []CohortLabel{{ID: 4, Label: "01 Coding - Second Cohort"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.Teams.OK || report.Teams.Applied != 1 || !report.Audits.OK || report.Audits.Applied != 1 {
+		t.Fatalf("teams/audits %+v / %+v", report.Teams, report.Audits)
+	}
+	var phone string
+	var dob time.Time
+	if err := db.QueryRowContext(ctx, `SELECT phone, date_of_birth FROM students WHERE login = 'alpha'`).Scan(&phone, &dob); err != nil {
+		t.Fatal(err)
+	}
+	if phone != "+20100" || dob.Format("2006-01-02") != "2004-06-15" {
+		t.Fatalf("alpha contact %q %s", phone, dob.Format("2006-01-02"))
+	}
+	var status, captain string
+	if err := db.QueryRowContext(ctx, `SELECT status, captain_login FROM learning_groups WHERE source_group_id = 9`).Scan(&status, &captain); err != nil {
+		t.Fatal(err)
+	}
+	if status != "finished" || captain != "alpha" {
+		t.Fatalf("group %s %s", status, captain)
+	}
+	var members int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM learning_group_members WHERE group_id = 9`).Scan(&members); err != nil || members != 2 {
+		t.Fatalf("members %d %v", members, err)
+	}
+	var auditee string
+	if err := db.QueryRowContext(ctx, `SELECT auditee_login FROM learning_audits WHERE source_audit_id = 21`).Scan(&auditee); err != nil || auditee != "beta" {
+		t.Fatalf("audit %q %v", auditee, err)
+	}
+}
+
+func TestRunLiveCycleKeepsTeamsWhenTheGroupQueryFails(t *testing.T) {
+	db := seededDB(t)
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, `INSERT INTO learning_groups (source_group_id, event_id, path, status) VALUES (9, 97, '/cairo/module/ascii-art', 'working')`); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	source := fakeLive{
+		users: []zeroone.EventUser{
+			{ID: 1, UserID: 10, CreatedAt: now, Level: 3},
+			{ID: 2, UserID: 11, CreatedAt: now, Level: 4},
+		},
+		groupsErr: errors.New("graphql returned 1 error(s)"),
+	}
+	report, err := RunLiveCycle(ctx, db, source, pilotConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Teams.OK || report.Teams.Error == "" || report.Status != CycleSuccess {
+		t.Fatalf("report %+v", report)
+	}
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM learning_groups WHERE source_group_id = 9`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("existing group dropped: %d %v", n, err)
 	}
 }

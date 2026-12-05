@@ -2,7 +2,12 @@ package zeroone
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
 )
 
 // The roster queries replace the old zip export. Field names follow the
@@ -28,11 +33,14 @@ type LiveLabelUser struct {
 
 // LiveUser is the profile Pulse keeps for a learner or staff member.
 type LiveUser struct {
-	ID        int64  `json:"id"`
-	Login     string `json:"login"`
-	FirstName string `json:"firstName"`
-	LastName  string `json:"lastName"`
-	Email     string `json:"email"`
+	ID          int64           `json:"id"`
+	Login       string          `json:"login"`
+	FirstName   string          `json:"firstName"`
+	LastName    string          `json:"lastName"`
+	Email       string          `json:"email"`
+	Phone       string          `json:"-"`
+	DateOfBirth *time.Time      `json:"-"`
+	Attrs       json.RawMessage `json:"attrs"`
 }
 
 // LiveUserRole is the 01Edu user.role ("admin", "admin campus", "user", ...).
@@ -86,10 +94,11 @@ func (c *Client) LabelUsers(ctx context.Context, labelIDs []int64) ([]LiveLabelU
 	return all, nil
 }
 
-// UsersByID returns the profiles of these 01Edu users.
+// UsersByID returns the profiles of these 01Edu users, including phone and
+// date of birth from user.attrs when those keys are present.
 func (c *Client) UsersByID(ctx context.Context, ids []int64) ([]LiveUser, error) {
 	const query = `query PulseUsers($ids: [Int!]!) {
- user(where: {id: {_in: $ids}}, order_by: {id: asc}) { id login firstName lastName email }
+ user(where: {id: {_in: $ids}}, order_by: {id: asc}) { id login firstName lastName email attrs }
 }`
 	var all []LiveUser
 	for start := 0; start < len(ids); start += 100 {
@@ -100,9 +109,70 @@ func (c *Client) UsersByID(ctx context.Context, ids []int64) ([]LiveUser, error)
 		if err := c.Query(ctx, query, map[string]any{"ids": ids[start:end]}, &result); err != nil {
 			return nil, err
 		}
+		for i := range result.User {
+			result.User[i].applyAttrs()
+		}
 		all = append(all, result.User...)
 	}
 	return all, nil
+}
+
+func (u *LiveUser) applyAttrs() {
+	attrs, ok := decodeAttrs(u.Attrs)
+	if !ok {
+		return
+	}
+	u.Phone = attrString(attrs, "tel")
+	u.DateOfBirth = attrDate(attrs, "dateOfBirth")
+}
+
+func decodeAttrs(raw json.RawMessage) (map[string]any, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, false
+	}
+	var attrs map[string]any
+	if err := json.Unmarshal(raw, &attrs); err == nil {
+		return attrs, true
+	}
+	var encoded string
+	if err := json.Unmarshal(raw, &encoded); err != nil {
+		return nil, false
+	}
+	if json.Unmarshal([]byte(encoded), &attrs) != nil {
+		return nil, false
+	}
+	return attrs, true
+}
+
+func attrString(attrs map[string]any, key string) string {
+	v, ok := attrs[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch t := v.(type) {
+	case string:
+		return strings.TrimSpace(t)
+	case float64:
+		return strings.TrimSpace(strconv.FormatFloat(t, 'f', -1, 64))
+	case json.Number:
+		return strings.TrimSpace(t.String())
+	default:
+		return strings.TrimSpace(fmt.Sprint(t))
+	}
+}
+
+func attrDate(attrs map[string]any, key string) *time.Time {
+	s := attrString(attrs, key)
+	if s == "" {
+		return nil
+	}
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			utc := t.UTC()
+			return &utc
+		}
+	}
+	return nil
 }
 
 // StaffRoles returns users whose 01Edu role is one of roles (staff accounts).

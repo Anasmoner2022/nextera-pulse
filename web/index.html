@@ -2,10 +2,17 @@
 <html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      try {
+        var theme = localStorage.getItem('pulse-theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f5f7f4" />
+    <meta name="theme-color" content="#10191b" />
     <meta name="description" content="Nextera Pulse student success dashboard." />
     <title>Nextera Pulse — Mentor Dashboard</title>
   </head>

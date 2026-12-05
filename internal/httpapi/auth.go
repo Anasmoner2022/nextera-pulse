@@ -189,9 +189,14 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Login    string `json:"login"`
 		Password string `json:"password"`
+		Role     string `json:"role"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_PAYLOAD", "Send the 01Edu login and password.")
+		return
+	}
+	if strings.TrimSpace(req.Password) == "" && strings.TrimSpace(req.Role) != "" {
+		s.handleRolePreview(w, r, req.Role)
 		return
 	}
 	ip := clientIP(r, s.opts.TrustProxyHeaders)
@@ -236,6 +241,37 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimiter.reset(loginKey)
+	s.issueSession(w, r, person, ip)
+}
+
+func (s *Server) allowRolePreview(r *http.Request) bool {
+	if !s.opts.SecureCookie {
+		return true
+	}
+	return isLocalDevOrigin(r.Header.Get("Origin"))
+}
+
+// handleRolePreview signs in as one synced 01Edu person of that Pulse role.
+// Local HTTP / Vite only — production sign-in still requires the 01Edu password.
+func (s *Server) handleRolePreview(w http.ResponseWriter, r *http.Request, role string) {
+	if !s.allowRolePreview(r) {
+		writeError(w, http.StatusForbidden, "ROLE_PREVIEW_DISABLED", "Sign in with your 01Edu login and password.")
+		return
+	}
+	person, err := s.db.FindIdentityByPulseRole(r.Context(), role)
+	if err != nil {
+		log.Printf("role preview lookup failed: %v", err)
+		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Could not sign in. Please try again.")
+		return
+	}
+	if person == nil {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", "No synced 01Edu account has this role yet.")
+		return
+	}
+	s.issueSession(w, r, person, clientIP(r, s.opts.TrustProxyHeaders))
+}
+
+func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, person *store.StaffMember, ip string) {
 	sessionToken, expires, err := s.db.CreateSession(r.Context(), person.StudentID, s.opts.SessionTTL, r.UserAgent(), ip)
 	if err != nil {
 		log.Printf("create session failed: %v", err)

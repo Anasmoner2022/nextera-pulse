@@ -162,13 +162,15 @@ func applyRoster(ctx context.Context, db *store.DB, cfg LiveCycleConfig,
 	defer tx.Rollback()
 	now := time.Now().UTC()
 
-	upsertPerson := db.Rebind(`INSERT INTO students (source_user_id, login, first_name, last_name, email, source_role, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	upsertPerson := db.Rebind(`INSERT INTO students (source_user_id, login, first_name, last_name, email, phone, date_of_birth, source_role, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (source_user_id) DO UPDATE SET
 			login = EXCLUDED.login,
 			first_name = EXCLUDED.first_name,
 			last_name = EXCLUDED.last_name,
 			email = EXCLUDED.email,
+			phone = EXCLUDED.phone,
+			date_of_birth = EXCLUDED.date_of_birth,
 			source_role = CASE WHEN EXCLUDED.source_role = '' THEN students.source_role ELSE EXCLUDED.source_role END,
 			updated_at = EXCLUDED.updated_at
 		RETURNING id`)
@@ -193,7 +195,8 @@ func applyRoster(ctx context.Context, db *store.DB, cfg LiveCycleConfig,
 		}
 		var studentID int64
 		if err := tx.QueryRowContext(ctx, upsertPerson, userID, strings.TrimSpace(profile.Login),
-			profile.FirstName, profile.LastName, profile.Email, role, enrollment.CreatedAt.UTC(), now).Scan(&studentID); err != nil {
+			profile.FirstName, profile.LastName, profile.Email, profile.Phone, store.NullableTime(dob(profile)),
+			role, enrollment.CreatedAt.UTC(), now).Scan(&studentID); err != nil {
 			return 0, fmt.Errorf("upsert learner %d: %w", userID, err)
 		}
 		cohortID := cfg.Cohorts[cohortOf[userID]].ID
@@ -214,7 +217,8 @@ func applyRoster(ctx context.Context, db *store.DB, cfg LiveCycleConfig,
 		}
 		var ignored int64
 		if err := tx.QueryRowContext(ctx, upsertPerson, userID, strings.TrimSpace(profile.Login),
-			profile.FirstName, profile.LastName, profile.Email, role, now, now).Scan(&ignored); err != nil {
+			profile.FirstName, profile.LastName, profile.Email, profile.Phone, store.NullableTime(dob(profile)),
+			role, now, now).Scan(&ignored); err != nil {
 			return 0, fmt.Errorf("upsert staff %d: %w", userID, err)
 		}
 	}
@@ -264,4 +268,11 @@ func applyRoster(ctx context.Context, db *store.DB, cfg LiveCycleConfig,
 		}
 	}
 	return applied, tx.Commit()
+}
+
+func dob(profile zeroone.LiveUser) time.Time {
+	if profile.DateOfBirth == nil {
+		return time.Time{}
+	}
+	return *profile.DateOfBirth
 }

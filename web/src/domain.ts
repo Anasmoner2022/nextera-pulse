@@ -36,6 +36,10 @@ export type StudentPaceRow = {
   healthReasonCodes: string[];
   mentorId?: number;
   mentorName?: string;
+  cohortId?: number;
+  cohortName?: string;
+  /** Sum of 01Edu transactions whose type is xp. */
+  xp?: number;
 };
 
 /** The monthly-target version behind the pace statuses (from the API). */

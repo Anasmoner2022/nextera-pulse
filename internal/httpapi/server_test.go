@@ -46,13 +46,13 @@ func newTestAPI(t *testing.T) *testAPI {
 	if err := db.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO students (source_user_id, login, first_name, last_name, email, source_role) VALUES
-		(101, 'manager', 'Program', 'Manager', 'pm@example.com', 'admin'),
-		(102, 'mentor.a', 'Mentor', 'A', 'ma@example.com', 'admin campus'),
-		(103, 'mentor.b', 'Mentor', 'B', 'mb@example.com', 'admin campus'),
-		(104, 'learner.a', 'Learner', 'A', 'la@example.com', 'user'),
-		(105, 'learner.b', 'Learner', 'B', 'lb@example.com', 'user'),
-		(106, 'learner.c', 'Learner', 'C', 'lc@example.com', 'user')`); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO students (source_user_id, login, first_name, last_name, email, source_role, phone, date_of_birth) VALUES
+		(101, 'manager', 'Program', 'Manager', 'pm@example.com', 'admin', '', NULL),
+		(102, 'mentor.a', 'Mentor', 'A', 'ma@example.com', 'admin campus', '', NULL),
+		(103, 'mentor.b', 'Mentor', 'B', 'mb@example.com', 'admin campus', '', NULL),
+		(104, 'learner.a', 'Learner', 'A', 'la@example.com', 'user', '+201004', '2004-06-15'),
+		(105, 'learner.b', 'Learner', 'B', 'lb@example.com', 'user', '+201005', '2003-01-01'),
+		(106, 'learner.c', 'Learner', 'C', 'lc@example.com', 'user', '', NULL)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO student_events (student_id, event_id, cohort_id, enrolled_at, current_level, audit_ratio, last_synced_at) VALUES
@@ -128,11 +128,15 @@ func TestEveryAPIRouteRequiresASession(t *testing.T) {
 		{"GET", "/api/v1/students"},
 		{"GET", "/api/v1/students/4"},
 		{"GET", "/api/v1/students/4/progress"},
+		{"GET", "/api/v1/students/4/history"},
+		{"GET", "/api/v1/students/4/audits"},
 		{"GET", "/api/v1/staff"},
 		{"GET", "/api/v1/sync/status"},
 		{"GET", "/api/v1/cohorts"},
 		{"GET", "/api/v1/program"},
+		{"GET", "/api/v1/program/timeline"},
 		{"GET", "/api/v1/cohorts/97/students"},
+		{"GET", "/api/v1/cohorts/97/teams"},
 		{"GET", "/api/v1/cohorts/97/progress"},
 		{"GET", "/api/v1/cohorts/97/health"},
 		{"GET", "/api/v1/kpi/on-track"},
@@ -174,14 +178,15 @@ func TestExpiredSessionIsRejected(t *testing.T) {
 func TestRosterIsScopedByRole(t *testing.T) {
 	api := newTestAPI(t)
 	cases := []struct {
-		name   string
-		person int64
-		want   string
+		name      string
+		person    int64
+		legacy    string
+		cohortAll string
 	}{
-		{"manager sees everyone", managerID, "learner.a,learner.b,learner.c"},
-		{"mentor sees assigned students", mentorAID, "learner.a"},
-		{"other mentor", mentorBID, "learner.b"},
-		{"student sees only themselves", learnerCID, "learner.c"},
+		{"manager sees everyone", managerID, "learner.a,learner.b,learner.c", "learner.a,learner.b,learner.c"},
+		{"mentor sees assigned students", mentorAID, "learner.a", "learner.a,learner.b,learner.c"},
+		{"other mentor", mentorBID, "learner.b", "learner.a,learner.b,learner.c"},
+		{"student sees only themselves", learnerCID, "learner.c", "learner.a,learner.b,learner.c"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -192,7 +197,9 @@ func TestRosterIsScopedByRole(t *testing.T) {
 					t.Fatalf("%s = %d %s", path, rec.Code, rec.Body.String())
 				}
 				var logins []string
+				want := tc.legacy
 				if strings.HasPrefix(path, "/api/v1/cohorts") {
+					want = tc.cohortAll
 					body := decode[struct {
 						Students []struct{ Login string } `json:"students"`
 					}](t, rec)
@@ -207,8 +214,8 @@ func TestRosterIsScopedByRole(t *testing.T) {
 						logins = append(logins, s.Login)
 					}
 				}
-				if got := sortedJoin(logins); got != tc.want {
-					t.Fatalf("%s logins = %s, want %s", path, got, tc.want)
+				if got := sortedJoin(logins); got != want {
+					t.Fatalf("%s logins = %s, want %s", path, got, want)
 				}
 			}
 			board := decode[struct {
@@ -218,8 +225,8 @@ func TestRosterIsScopedByRole(t *testing.T) {
 			for _, s := range board.Students {
 				logins = append(logins, s.Login)
 			}
-			if got := sortedJoin(logins); got != tc.want {
-				t.Fatalf("progress board logins = %s, want %s", got, tc.want)
+			if got := sortedJoin(logins); got != tc.cohortAll {
+				t.Fatalf("progress board logins = %s, want %s", got, tc.cohortAll)
 			}
 		})
 	}
@@ -230,23 +237,24 @@ func TestSingleStudentEndpointsEnforceScope(t *testing.T) {
 	cases := []struct {
 		person  int64
 		student string
-		want    int
+		profile int
+		board   int
 	}{
-		{managerID, "5", http.StatusOK},
-		{mentorAID, "4", http.StatusOK},
-		{mentorAID, "5", http.StatusForbidden},
-		{mentorAID, "6", http.StatusForbidden},
-		{learnerAID, "4", http.StatusOK},
-		{learnerAID, "5", http.StatusForbidden},
-		{learnerAID, "999", http.StatusForbidden},
+		{managerID, "5", http.StatusOK, http.StatusOK},
+		{mentorAID, "4", http.StatusOK, http.StatusOK},
+		{mentorAID, "5", http.StatusForbidden, http.StatusOK},
+		{mentorAID, "6", http.StatusForbidden, http.StatusOK},
+		{learnerAID, "4", http.StatusOK, http.StatusOK},
+		{learnerAID, "5", http.StatusForbidden, http.StatusOK},
+		{learnerAID, "999", http.StatusForbidden, http.StatusNotFound},
 	}
 	for _, tc := range cases {
 		cookie := api.cookieFor(tc.person)
-		if rec := api.do("GET", "/api/v1/students/"+tc.student, "", cookie); rec.Code != tc.want {
-			t.Errorf("person %d GET /students/%s = %d, want %d", tc.person, tc.student, rec.Code, tc.want)
+		if rec := api.do("GET", "/api/v1/students/"+tc.student, "", cookie); rec.Code != tc.profile {
+			t.Errorf("person %d GET /students/%s = %d, want %d", tc.person, tc.student, rec.Code, tc.profile)
 		}
-		if rec := api.do("GET", "/api/v1/students/"+tc.student+"/progress", "", cookie); rec.Code != tc.want {
-			t.Errorf("person %d GET /students/%s/progress = %d, want %d", tc.person, tc.student, rec.Code, tc.want)
+		if rec := api.do("GET", "/api/v1/students/"+tc.student+"/progress", "", cookie); rec.Code != tc.board {
+			t.Errorf("person %d GET /students/%s/progress = %d, want %d", tc.person, tc.student, rec.Code, tc.board)
 		}
 	}
 }
@@ -796,5 +804,27 @@ func TestSyncStatusReportsTheSnapshotJobWithoutACredential(t *testing.T) {
 	}](t, api.do("GET", "/api/v1/sync/status", "", api.cookieFor(managerID)))
 	if body.Mode != "offline" || body.Snapshots == nil || body.Snapshots.IntervalSeconds != 86400 {
 		t.Fatalf("sync status = %+v", body)
+	}
+}
+
+func TestRolePreviewSignsInASyncedAccount(t *testing.T) {
+	api := newTestAPI(t)
+	req := httptest.NewRequest("POST", "/api/v1/session", strings.NewReader(`{"role":"mentor"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://127.0.0.1:4181")
+	rec := httptest.NewRecorder()
+	api.h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("role preview = %d %s", rec.Code, rec.Body.String())
+	}
+	me := decode[struct {
+		Login     string `json:"login"`
+		PulseRole string `json:"pulseRole"`
+	}](t, rec)
+	if me.Login != "mentor.a" || me.PulseRole != "mentor" {
+		t.Fatalf("session = %+v", me)
+	}
+	if rec := api.do("POST", "/api/v1/session", `{"role":"mentor"}`, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("role preview without local origin = %d", rec.Code)
 	}
 }

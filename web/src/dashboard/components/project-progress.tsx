@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Search } from "lucide-react";
 import type { StudentPaceRow } from "../../domain";
 import { getCohortProgress, getStudentProgress, usesLiveApi } from "../../data/students";
 import type { ProgressBoard } from "../../data/students";
@@ -6,34 +8,11 @@ import { useSyncStatus } from "../../data/syncStatus";
 import type { PulseAccount } from "../../identity";
 import { findAssignedMentor } from "../../studentAccountLink.js";
 import type { Language } from "../config";
-
-// Keep the synthetic curriculum catalog in one place for student and cohort views.
-export const projectCatalog = [
-  { id: "c-basics", name: { en: "C foundations", ar: "أساسيات C" } },
-  { id: "shell", name: { en: "Shell navigation", ar: "التعامل مع الطرفية" } },
-  { id: "git", name: { en: "Git workflow", ar: "إدارة الإصدارات" } },
-  { id: "loops", name: { en: "Loops & conditions", ar: "الحلقات والشروط" } },
-  { id: "functions", name: { en: "Functions", ar: "الدوال" } },
-  { id: "pointers", name: { en: "Pointers", ar: "المؤشرات" } },
-  { id: "arrays", name: { en: "Arrays", ar: "المصفوفات" } },
-  { id: "memory", name: { en: "Memory management", ar: "إدارة الذاكرة" } },
-  { id: "structures", name: { en: "Data structures", ar: "هياكل البيانات" } },
-  {
-    id: "testing",
-    name: { en: "Testing & debugging", ar: "الاختبار وتصحيح الأخطاء" },
-  },
-  { id: "api", name: { en: "API integration", ar: "ربط واجهات البرمجة" } },
-  { id: "final", name: { en: "Final project", ar: "المشروع النهائي" } },
-];
-
-// Dashboard display set follows the academy's named groupie-tracker checkpoints.
-export const dashboardProjectSet = [
-  { id: "artists", name: { en: "Artists", ar: "Artists" } },
-  { id: "locations", name: { en: "Locations", ar: "Locations" } },
-  { id: "relations", name: { en: "Relations", ar: "Relations" } },
-  { id: "dates", name: { en: "Dates", ar: "Dates" } },
-  { id: "display", name: { en: "Display", ar: "Display" } },
-];
+import {
+  dashboardProjectSet,
+  requiredProjectCount,
+  requiredProjectProgress,
+} from "../projectCatalog";
 
 const mentorPalette = [
   "#168f79",
@@ -44,14 +23,6 @@ const mentorPalette = [
   "#65843b",
 ];
 
-// Produce stable demo completion data until the curriculum API provides project records.
-export function completedCount(student: StudentPaceRow) {
-  return (
-    Math.abs(student.studentId * 3 + student.actualLevel * 2) %
-    (projectCatalog.length + 1)
-  );
-}
-
 // Keep display-only demo progress separate from future workflow features.
 function dashboardCompletedCount(student: StudentPaceRow) {
   return (
@@ -60,7 +31,59 @@ function dashboardCompletedCount(student: StudentPaceRow) {
   );
 }
 
-function studentInitials(student: StudentPaceRow) {
+function ProjectBoardFilters({
+  search,
+  onSearch,
+  projectId,
+  onProjectId,
+  projects,
+  lang,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  projectId: string;
+  onProjectId: (value: string) => void;
+  projects: { id: string | number; name: string }[];
+  lang: Language;
+}) {
+  const ar = lang === "ar";
+  return (
+    <div className="filter-bar project-progress-filters">
+      <label className="search-box">
+        <Search size={16} aria-hidden="true" />
+        <input
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          placeholder={ar ? "ابحث بالطالب أو المنتور" : "Search by student or mentor"}
+        />
+      </label>
+      <select
+        value={projectId}
+        onChange={(event) => onProjectId(event.target.value)}
+        aria-label={ar ? "تصفية حسب المشروع" : "Filter by project"}
+      >
+        <option value="ALL">{ar ? "كل المشاريع" : "All projects"}</option>
+        {projects.map((project) => (
+          <option key={project.id} value={String(project.id)}>
+            {project.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function studentMatchesQuery(
+  query: string,
+  student: { displayName?: string; login: string; mentorName?: string },
+) {
+  if (!query) return true;
+  return `${student.displayName ?? ""} ${student.login} ${student.mentorName ?? ""}`
+    .toLowerCase()
+    .includes(query);
+}
+
+function studentInitials(student: { displayName?: string; login: string }) {
   return (student.displayName || student.login)
     .split(/\s+/)
     .slice(0, 2)
@@ -69,69 +92,62 @@ function studentInitials(student: StudentPaceRow) {
     .toUpperCase();
 }
 
-// Keep cohort cards compact while letting mentors open a student's full completed-project history.
+// Keep cohort cards compact: extra completed projects stay inside a fixed-height scroller.
 function CompletedProjectDetails({
   studentId,
   projects,
   lang,
+  action,
 }: {
   studentId: number;
   projects: { id: string | number; name: string }[];
   lang: Language;
+  action?: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const ar = lang === "ar";
   const latest = projects[projects.length - 1];
   const listId = `completed-projects-${studentId}`;
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const node = listRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [projects]);
 
   return (
     <div className="project-completion-details">
-      {latest ? (
-        <div className="project-latest-completion">
-          <span className="project-completion-check" aria-hidden="true">✓</span>
-          <span>
-            <small>{ar ? "آخر مشروع مكتمل" : "Latest completed project"}</small>
-            <b>{latest.name}</b>
-          </span>
-        </div>
-      ) : (
+      {projects.length === 0 ? (
         <p className="project-no-completions">
           {ar ? "لم يُكمل هذا الطالب مشروعًا بعد." : "No completed projects yet."}
         </p>
+      ) : (
+        <ul
+          className="project-completed-list"
+          id={listId}
+          ref={listRef}
+          tabIndex={projects.length > 3 ? 0 : undefined}
+          aria-label={ar ? "المشاريع المكتملة" : "Completed projects"}
+        >
+          {projects.map((project) => (
+            <li key={project.id}>
+              <span className="project-completion-check" aria-hidden="true">
+                ✓
+              </span>
+              <span>
+                {project.id === latest?.id ? (
+                  <small>
+                    {ar ? "آخر مشروع مكتمل" : "Latest completed project"}
+                  </small>
+                ) : (
+                  <small>{ar ? "مشروع مكتمل" : "Completed project"}</small>
+                )}
+                <b>{project.name}</b>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-      {projects.length > 1 && (
-        <>
-          <button
-            type="button"
-            className="project-completion-toggle"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded
-              ? ar
-                ? "إخفاء المشاريع المكتملة"
-                : "Hide completed projects"
-              : ar
-                ? `عرض كل المشاريع المكتملة (${projects.length})`
-                : `View all completed projects (${projects.length})`}
-            <span aria-hidden="true">{expanded ? "−" : "+"}</span>
-          </button>
-          {expanded && (
-            <ul className="project-completed-list" id={listId}>
-              {projects.map((project, index) => (
-                <li key={project.id}>
-                  <span>{project.name}</span>
-                  {project.id === latest?.id && (
-                    <small>{ar ? "الأحدث" : "Latest"}</small>
-                  )}
-                  {project.id !== latest?.id && <small>{index + 1}</small>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      {action && <div className="project-card-actions">{action}</div>}
     </div>
   );
 }
@@ -334,6 +350,11 @@ export function ProjectProgress({
               const mentor = findAssignedMentor(student, accounts, mentors);
               const mentorId = mentor?.id ?? "unassigned";
               const done = dashboardCompletedCount(student);
+              const requiredTotal = requiredProjectCount(
+                student.curriculumMonth,
+                projects.length,
+              );
+              const requiredDone = Math.min(done, requiredTotal);
               return (
                 <article
                   className="project-student-card"
@@ -352,8 +373,8 @@ export function ProjectProgress({
                     </span>
                     <span className="project-card-count">
                       <b>
-                        {done}
-                        <small>/{projects.length}</small>
+                        {requiredDone}
+                        <small>/{requiredTotal}</small>
                       </b>
                       <span>{ar ? "مشاريع مكتملة" : "projects done"}</span>
                     </span>
@@ -361,7 +382,7 @@ export function ProjectProgress({
                   <div className="project-student-meter">
                     <i
                       style={{
-                        width: `${Math.round((done / projects.length) * 100)}%`,
+                        width: `${requiredTotal ? Math.round((requiredDone / requiredTotal) * 100) : 0}%`,
                       }}
                     />
                   </div>
@@ -744,6 +765,8 @@ function LiveProjectProgress({
   const studentId = view === "student" ? rows[0]?.studentId : undefined;
   const [board, setBoard] = useState<ProgressBoard | null>(null);
   const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState("");
+  const [projectId, setProjectId] = useState("ALL");
   const syncKey = useSyncStatus().status?.lastSuccessAt ?? "";
 
   useEffect(() => {
@@ -768,15 +791,35 @@ function LiveProjectProgress({
 
   const students = board?.students ?? [];
   const projects = board?.projects ?? [];
-  const doneCells = students.reduce((sum, student) => sum + student.completed, 0);
-  const totalCells = students.reduce((sum, student) => sum + student.total, 0);
+  const liveProgress = (student: (typeof students)[number]) => {
+    const pace = rows.find((row) => row.studentId === student.studentId);
+    return requiredProjectProgress(student.done, pace?.curriculumMonth);
+  };
+  const doneCells = students.reduce(
+    (sum, student) => sum + liveProgress(student).completed,
+    0,
+  );
+  const totalCells = students.reduce(
+    (sum, student) => sum + liveProgress(student).total,
+    0,
+  );
   const completionRate = totalCells
     ? Math.round((doneCells / totalCells) * 100)
     : 0;
-  const visible =
-    view === "student"
-      ? students.filter((student) => student.studentId === studentId)
-      : students;
+  const query = search.trim().toLowerCase();
+  const projectIndex = projects.findIndex((project) => String(project.id) === projectId);
+  const visible = useMemo(() => {
+    const scoped =
+      view === "student"
+        ? students.filter((student) => student.studentId === studentId)
+        : students;
+    if (view !== "cohort") return scoped;
+    return scoped.filter((student) => {
+      if (!studentMatchesQuery(query, student)) return false;
+      if (projectIndex >= 0 && !student.done[projectIndex]) return false;
+      return true;
+    });
+  }, [students, studentId, view, query, projectIndex]);
 
   return (
     <section
@@ -854,30 +897,60 @@ function LiveProjectProgress({
               ))}
             </div>
           </details>
+          {view === "cohort" && (
+            <ProjectBoardFilters
+              search={search}
+              onSearch={setSearch}
+              projectId={projectId}
+              onProjectId={setProjectId}
+              projects={projects}
+              lang={lang}
+            />
+          )}
           <div
             className="project-student-board"
             aria-label={ar ? "إنجاز المشاريع حسب الطالب" : "Project completion by student"}
           >
+            {visible.length === 0 && (
+              <p className="project-empty">
+                {ar ? "لا يوجد طلاب مطابقون لهذه التصفية." : "No students match these filters."}
+              </p>
+            )}
             {visible.map((student) => {
               const pace = rows.find((row) => row.studentId === student.studentId);
-              const percent = student.total
-                ? Math.round((student.completed / student.total) * 100)
-                : 0;
+              const { completed, total } = liveProgress(student);
+              const percent = total ? Math.round((completed / total) * 100) : 0;
+              const assignedMentor = (student.mentorName ?? "").trim();
+              const mentorName = assignedMentor &&
+                !students.some(
+                  (row) =>
+                    row.studentId !== student.studentId &&
+                    (row.displayName || row.login).trim().toLowerCase() ===
+                      assignedMentor.toLowerCase(),
+                )
+                ? assignedMentor
+                : "";
               return (
                 <article className="project-student-card" key={student.studentId}>
                   <header>
                     <span className="project-student-avatar">
-                      {(student.displayName || student.login)
-                        .slice(0, 2)
-                        .toUpperCase()}
+                      {studentInitials(student)}
                     </span>
                     <span className="project-card-identity">
                       <b>{student.displayName || student.login}</b>
-                      <small>{student.mentorName || (ar ? "لم يُسنَد" : "Unassigned")}</small>
+                      <small>
+                        {mentorName
+                          ? ar
+                            ? `المنتور · ${mentorName}`
+                            : `Mentor · ${mentorName}`
+                          : ar
+                            ? "بدون منتور"
+                            : "No mentor"}
+                      </small>
                     </span>
                     <span className="project-card-count">
                       <b>
-                        {student.completed}<small>/{student.total}</small>
+                        {completed}<small>/{total}</small>
                       </b>
                       <span>{ar ? "مشاريع مكتملة" : "projects done"}</span>
                     </span>
@@ -892,6 +965,17 @@ function LiveProjectProgress({
                         .filter((_, index) => student.done[index])
                         .map((project) => ({ id: project.id, name: project.name }))}
                       lang={lang}
+                      action={
+                        pace && onSelectStudent ? (
+                          <button
+                            type="button"
+                            className="setting-action"
+                            onClick={() => onSelectStudent(pace)}
+                          >
+                            {ar ? "فتح السجل" : "Open record"}
+                          </button>
+                        ) : null
+                      }
                     />
                   ) : (
                     <div className="project-card-steps">
@@ -911,15 +995,6 @@ function LiveProjectProgress({
                         );
                       })}
                     </div>
-                  )}
-                  {view === "cohort" && pace && onSelectStudent && (
-                    <button
-                      type="button"
-                      className="setting-action"
-                      onClick={() => onSelectStudent(pace)}
-                    >
-                      {ar ? "فتح السجل" : "Open record"}
-                    </button>
                   )}
                 </article>
               );

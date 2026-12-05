@@ -97,6 +97,9 @@ type StudentPaceView struct {
 	FirstName        string      `json:"firstName"`
 	LastName         string      `json:"lastName"`
 	Email            string      `json:"email"`
+	Phone            string      `json:"phone"`
+	Age              *int        `json:"age,omitempty"`
+	DateOfBirth      *time.Time  `json:"-"`
 	AuditRatio       float64     `json:"auditRatio"`
 	CohortID         int         `json:"cohortId"`
 	CohortName       string      `json:"cohortName"`

@@ -13,6 +13,9 @@ type mentorStudentRow struct {
 	Login              string   `json:"login"`
 	DisplayName        string   `json:"displayName"`
 	Email              string   `json:"email"`
+	Phone              string   `json:"phone"`
+	Age                *int     `json:"age,omitempty"`
+	CanFollowUp        bool     `json:"canFollowUp"`
 	EnrolledAt         string   `json:"enrolledAt"`
 	ActiveAcademicDays int      `json:"activeAcademicDays"`
 	CurriculumMonth    int      `json:"curriculumMonth"`
@@ -23,10 +26,13 @@ type mentorStudentRow struct {
 	GapToMinimum       float64  `json:"gapToMinimum"`
 	GapToExpected      float64  `json:"gapToExpected"`
 	PaceStatus         string   `json:"paceStatus"`
-	SourceStatus       string   `json:"sourceStatus"`
+	SourceStatus       string   `json:"sourceStatus,omitempty"`
 	HealthReasonCodes  []string `json:"healthReasonCodes"`
 	MentorID           int64    `json:"mentorId,omitempty"`
 	MentorName         string   `json:"mentorName,omitempty"`
+	CohortID           int      `json:"cohortId,omitempty"`
+	CohortName         string   `json:"cohortName,omitempty"`
+	XP                 float64  `json:"xp"`
 }
 
 type mentorStudentsPayload struct {
@@ -42,23 +48,34 @@ type mentorStudentsPayload struct {
 	Students   []mentorStudentRow `json:"students"`
 }
 
-func mentorStudentsResponse(eventID, cohortID int, cohortName string, students []model.StudentPaceView, now time.Time) mentorStudentsPayload {
+func mentorStudentsResponse(eventID, cohortID int, cohortName string, students []model.StudentPaceView, now time.Time, p Principal, scope studentScope) mentorStudentsPayload {
 	rows := make([]mentorStudentRow, 0, len(students))
 	snapshot := now.UTC()
+	staff := p.Role == roleManager || p.Role == roleMentor
 	for _, student := range students {
 		if !student.LastCalculatedAt.IsZero() && student.LastCalculatedAt.After(snapshot) {
 			snapshot = student.LastCalculatedAt.UTC()
 		}
+		attachAge(&student, now)
+		redactPeer(&student, p)
 		name := strings.TrimSpace(student.FirstName + " " + student.LastName)
 		if name == "" {
 			name = student.Login
 		}
 		reasons := mentorReasonCodes(student.Pace.Reasons)
+		sourceStatus := sourceStatusOrActive(student.SourceStatus)
+		if p.Role == roleStudent && student.ID != p.StudentID {
+			sourceStatus = ""
+			reasons = []string{}
+		}
 		rows = append(rows, mentorStudentRow{
 			StudentID:          student.ID,
 			Login:              student.Login,
 			DisplayName:        name,
 			Email:              student.Email,
+			Phone:              student.Phone,
+			Age:                student.Age,
+			CanFollowUp:        staff && scope.allows(student.ID),
 			EnrolledAt:         student.Pace.EnrolledAt.UTC().Format("2006-01-02"),
 			ActiveAcademicDays: student.Pace.ActiveProgramDays,
 			CurriculumMonth:    student.Pace.CurriculumMonth,
@@ -69,7 +86,7 @@ func mentorStudentsResponse(eventID, cohortID int, cohortName string, students [
 			GapToMinimum:       student.Pace.GapToMinimum,
 			GapToExpected:      student.Pace.GapToExpected,
 			PaceStatus:         mentorPaceStatus(student.Pace.Status),
-			SourceStatus:       sourceStatusOrActive(student.SourceStatus),
+			SourceStatus:       sourceStatus,
 			HealthReasonCodes:  reasons,
 			MentorID:           mentorID(student),
 			MentorName:         mentorName(student),
@@ -156,6 +173,55 @@ func sourceStatusOrActive(recordType string) string {
 		return "active"
 	}
 	return status
+}
+
+func attachAge(student *model.StudentPaceView, now time.Time) {
+	if student == nil || student.DateOfBirth == nil || student.DateOfBirth.IsZero() {
+		return
+	}
+	if age := ageYears(*student.DateOfBirth, now); age != nil {
+		student.Age = age
+	}
+}
+
+func ageYears(dob, now time.Time) *int {
+	dob = dob.UTC()
+	now = now.UTC()
+	age := now.Year() - dob.Year()
+	anniversary := time.Date(now.Year(), dob.Month(), dob.Day(), 0, 0, 0, 0, time.UTC)
+	if now.Before(anniversary) {
+		age--
+	}
+	if age < 0 || age > 120 {
+		return nil
+	}
+	return &age
+}
+
+// redactPeer hides age, source status and health reasons when a student
+// opens another learner. Phone and email stay as stored.
+func redactPeer(student *model.StudentPaceView, p Principal) {
+	if student == nil || p.Role != roleStudent || student.ID == p.StudentID {
+		return
+	}
+	student.Age = nil
+	student.SourceStatus = ""
+	student.Pace.Reasons = []string{}
+}
+
+func portalTeamStatus(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "finished":
+		return "Succeeded"
+	case "audit":
+		return "Audit"
+	case "working":
+		return "In Progress"
+	case "setup":
+		return "Setup"
+	default:
+		return strings.TrimSpace(status)
+	}
 }
 
 // paceRule tells clients which monthly-target version the pace statuses use

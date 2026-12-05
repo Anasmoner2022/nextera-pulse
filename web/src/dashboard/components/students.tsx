@@ -2,16 +2,11 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { PaceStatus, StudentPaceRow } from "../../domain";
 import { ProfileAvatar } from "../../identity";
-import type { PulseAccount, PulseSession } from "../../identity";
-import {
-  findAssignedMentor,
-  findLinkedStudentAccount,
-} from "../../studentAccountLink.js";
+import type { PulseAccount } from "../../identity";
+import { findLinkedStudentAccount } from "../../studentAccountLink.js";
 import { dateText, initials, statusNames, statuses } from "../config";
 import type { Language } from "../config";
 import type { Intervention } from "../config";
-import { ProjectProgress } from "./project-progress";
-import { OverviewSectionTabs } from "./common";
 import { CohortLevelHistogram } from "./CohortLevelHistogram";
 
 // Prefer the linked account photo and fall back to initials for unlinked records.
@@ -32,7 +27,7 @@ export function StudentAvatar({
   );
 }
 
-// Show contact details from the account when available and synthetic values in demo mode.
+// Show only contact fields that exist on the account or the student record.
 export function StudentContactDetails({
   student,
   accounts,
@@ -44,12 +39,9 @@ export function StudentContactDetails({
 }) {
   const ar = lang === "ar";
   const linkedAccount = findLinkedStudentAccount(student, accounts);
-  const email =
-    linkedAccount?.email || student.email || `${student.login}@example.com`;
-  const age = student.age ?? 17 + (student.studentId % 6);
-  const phone =
-    student.phone ||
-    `+20 10 ${String(student.studentId).slice(-4)} ${String(student.studentId * 31).slice(-4)}`;
+  const email = linkedAccount?.email || student.email || "";
+  const age = student.age;
+  const phone = student.phone;
   return (
     <section
       className="student-contact-card"
@@ -61,17 +53,19 @@ export function StudentContactDetails({
       <div className="student-contact-grid">
         <div className="student-contact-item">
           <small>{ar ? "البريد الإلكتروني" : "Email address"}</small>
-          <a href={`mailto:${email}`}>{email}</a>
+          {email ? <a href={`mailto:${email}`}>{email}</a> : <b>—</b>}
         </div>
         <div className="student-contact-item">
           <small>{ar ? "العمر" : "Age"}</small>
-          <b>
-            {age} {ar ? "سنة" : "years"}
-          </b>
+          <b>{age == null ? "—" : `${age} ${ar ? "سنة" : "years"}`}</b>
         </div>
         <div className="student-contact-item">
           <small>{ar ? "رقم التليفون" : "Phone number"}</small>
-          <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>{phone}</a>
+          {phone ? (
+            <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>{phone}</a>
+          ) : (
+            <b>—</b>
+          )}
         </div>
       </div>
     </section>
@@ -149,6 +143,8 @@ export function StudentRow({
       <td>
         <span className="source-status-chip">{s.sourceStatus || "—"}</span>
       </td>
+      <td>{s.cohortName || "—"}</td>
+      <td>{s.xp ?? 0}</td>
       <td>
         <button
           className="row-more"
@@ -727,290 +723,5 @@ export function StudentCohortComparison({
         </div>
       </div>
     </section>
-  );
-}
-// Keep student navigation in the overview while rendering only the selected section.
-export function StudentHome({
-  student,
-  lang,
-  cohortRows,
-  interventions,
-  accounts,
-  mentors,
-  viewer,
-  onOpenProfile,
-  activeTab,
-  onActiveTabChange,
-}: {
-  student: StudentPaceRow | null;
-  lang: Language;
-  cohortRows: StudentPaceRow[];
-  interventions: Intervention[];
-  accounts: PulseAccount[];
-  mentors: PulseAccount[];
-  viewer: PulseSession;
-  onOpenProfile: (account: PulseAccount) => void;
-  activeTab: string;
-  onActiveTabChange: (id: string) => void;
-}) {
-  const ar = lang === "ar";
-  if (!student)
-    return (
-      <section className="table-panel student-home">
-        <h2>
-          {ar ? "لم يتم العثور على بيانات الطالب" : "Student profile not found"}
-        </h2>
-        <p>
-          {ar
-            ? "اطلب من المنتور ربط حسابك ببيانات الأكاديمية."
-            : "Ask your mentor to link your account to an academy record."}
-        </p>
-      </section>
-    );
-
-  const studentInterventions = interventions
-    .filter((item) => item.studentId === student.studentId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const assignedMentor =
-    findAssignedMentor(student, accounts, mentors) ??
-    mentors.find((mentor) => mentor.id === viewer.mentorId);
-  const roleLabel = (role?: string) =>
-    role === "manager"
-      ? ar
-        ? "مدير البرنامج"
-        : "Program Manager"
-      : role === "mentor"
-        ? ar
-          ? "منتور"
-          : "Mentor"
-        : ar
-          ? "عضو الفريق"
-          : "Team member";
-  const timestamp = (value: string) => {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-      ? value
-      : new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(parsed);
-  };
-
-  return (
-    <>
-      <div className="student-welcome">
-        <span className="eyebrow">{ar ? "مساحة الطالب" : "STUDENT SPACE"}</span>
-        <h2>
-          {ar
-            ? `أهلًا ${student.displayName || student.login}، رحلتك ماشية إزاي؟`
-            : `Welcome, ${student.displayName || student.login}. Here is your learning pulse.`}
-        </h2>
-        <p>
-          {ar
-            ? "دي نظرة على تقدمك في المجموعة."
-            : "A personal snapshot of your progress in the cohort."}
-        </p>
-      </div>
-      <OverviewSectionTabs
-        label={ar ? "أقسام مساحة الطالب" : "Student overview sections"}
-        active={activeTab}
-        onChange={onActiveTabChange}
-        items={[
-          { id: "progress", icon: "↗", label: ar ? "تقدمي" : "My progress" },
-          {
-            id: "cohort",
-            icon: "⌁",
-            label: ar ? "مكاني في الكوهورت" : "Cohort comparison",
-          },
-          { id: "projects", icon: "◫", label: ar ? "مشاريعي" : "My projects" },
-          {
-            id: "followups",
-            icon: "▤",
-            label: ar ? "المتابعات" : "Follow-ups",
-          },
-        ]}
-      />
-      <div className="student-tab-content" key={`student-tab-${activeTab}`}>
-        {activeTab === "progress" && (
-          <div className="student-progress-layout">
-            <section className="table-panel student-home">
-              <div className="student-progress-head">
-                <div>
-                  <span className="eyebrow">
-                    {ar ? "حالة التقدم" : "YOUR PACE"}
-                  </span>
-                  <h2>{ar ? "مستواك الحالي" : "Your current level"}</h2>
-                </div>
-                <span
-                  className={`status-badge ${student.paceStatus.toLowerCase()}`}
-                >
-                  <i />
-                  {statusNames[lang][student.paceStatus]}
-                </span>
-              </div>
-              <div className="student-progress">
-                <div className="student-level">
-                  {student.actualLevel}
-                  <small>{ar ? "المستوى" : "LEVEL"}</small>
-                </div>
-                <div>
-                  <b>
-                    {student.minimumLevel === null
-                      ? ar
-                        ? "بيانات الخطة لم تتصل بعد"
-                        : "Your learning plan is not connected yet"
-                      : ar
-                        ? "استمر في خطوتك القادمة"
-                        : "Keep moving toward your next milestone"}
-                  </b>
-                  <p>
-                    {ar
-                      ? "سيظهر هنا الحد الأدنى والمستوى المتوقع بعد ربط بيانات المنهج."
-                      : "Minimum and expected levels will appear here once curriculum data is connected."}
-                  </p>
-                </div>
-              </div>
-              <div className="student-metrics">
-                <div>
-                  <small>{ar ? "أيام نشطة" : "Active days"}</small>
-                  <b>{student.activeAcademicDays}</b>
-                </div>
-                <div>
-                  <small>{ar ? "شهر المنهج" : "Curriculum month"}</small>
-                  <b>{student.curriculumMonth || "—"}</b>
-                </div>
-                <div>
-                  <small>{ar ? "تاريخ الانضمام" : "Joined"}</small>
-                  <b>{dateText(student.enrolledAt, lang)}</b>
-                </div>
-              </div>
-            </section>
-            <section className="table-panel student-mentor-card">
-              <div>
-                <span className="eyebrow">
-                  {ar ? "المنتور المسؤول" : "YOUR INSTRUCTOR"}
-                </span>
-                <p>
-                  {ar
-                    ? "المنتور المسؤول عن متابعتك في البرنامج."
-                    : "The mentor guiding your progress in the program."}
-                </p>
-              </div>
-              {assignedMentor ? (
-                <div className="student-mentor-identity">
-                  <ProfileAvatar account={assignedMentor} size="medium" />
-                  <span>
-                    <b>{assignedMentor.name}</b>
-                    <small>
-                      {ar ? "منتور" : "Instructor"} · {assignedMentor.email}
-                    </small>
-                  </span>
-                </div>
-              ) : (
-                <span className="student-mentor-unassigned">
-                  {ar ? "لم يتم تعيين منتور بعد" : "No instructor assigned yet"}
-                </span>
-              )}
-            </section>
-          </div>
-        )}
-        {activeTab === "projects" && (
-          <ProjectProgress
-            rows={[student]}
-            accounts={accounts}
-            mentors={mentors}
-            lang={lang}
-            view="student"
-          />
-        )}
-        {activeTab === "cohort" && (
-          <StudentCohortComparison
-            student={student}
-            cohortRows={cohortRows}
-            accounts={accounts}
-            mentors={mentors}
-            lang={lang}
-          />
-        )}
-        {activeTab === "followups" && (
-          <section className="table-panel student-home-followups">
-            <header>
-              <div>
-                <span className="eyebrow">
-                  {ar ? "متابعات فريقك" : "YOUR FOLLOW-UPS"}
-                </span>
-                <h2>{ar ? "رسائل من المنتورز" : "Notes from your mentors"}</h2>
-              </div>
-              <span className="student-intervention-count">
-                {studentInterventions.length}
-              </span>
-            </header>
-            {studentInterventions.length ? (
-              <div className="student-home-followup-list">
-                {studentInterventions.map((item) => {
-                  const author = accounts.find(
-                    (account) => account.id === item.authorId,
-                  ) ??
-                    (item.authorId === viewer.id ? viewer : undefined) ?? {
-                      id: item.authorId || `followup-author-${item.id}`,
-                      name:
-                        item.authorName || (ar ? "عضو الفريق" : "Team member"),
-                      email: "",
-                      role:
-                        item.authorRole === "manager"
-                          ? ("manager" as const)
-                          : ("mentor" as const),
-                      permissions: [],
-                      quote: "",
-                    };
-                  return (
-                    <article
-                      className="student-home-followup"
-                      data-intervention-id={item.id}
-                      key={item.id}
-                    >
-                      <header>
-                        <button
-                          className="student-home-author"
-                          type="button"
-                          onClick={() => onOpenProfile(author)}
-                          aria-label={
-                            ar
-                              ? `عرض الملف الشخصي لـ ${author.name}`
-                              : `View ${author.name}'s profile`
-                          }
-                        >
-                          <ProfileAvatar account={author} size="small" />
-                          <span>
-                            <b>{author.name}</b>
-                            <small>{roleLabel(item.authorRole)}</small>
-                          </span>
-                          <i aria-hidden="true">{ar ? "←" : "→"}</i>
-                        </button>
-                        <time dateTime={item.createdAt}>
-                          {timestamp(item.createdAt)}
-                        </time>
-                      </header>
-                      <p>{item.note}</p>
-                      {item.performedByName && (
-                        <small className="intervention-operator">
-                          {ar
-                            ? `نفّذها ${item.performedByName}`
-                            : `Performed by ${item.performedByName}`}
-                        </small>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="student-followups-empty">
-                {ar ? "لا توجد متابعات جديدة حتى الآن." : "No follow-ups yet."}
-              </p>
-            )}
-          </section>
-        )}
-      </div>
-    </>
   );
 }

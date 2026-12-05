@@ -2,19 +2,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Bell,
+  CircleAlert,
   ClipboardList,
+  Download,
   LayoutDashboard,
   Layers3,
   LogOut,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Pause,
   Search,
   Settings as SettingsIcon,
-  ShieldCheck,
   Sun,
+  TrendingUp,
   UsersRound,
   UserRoundPlus,
+  ContactRound,
 } from "lucide-react";
 import {
   assignMentor,
@@ -24,6 +28,7 @@ import {
   getStaff,
   getStudents,
   unassignMentor,
+  usesLiveApi,
 } from "../data/students";
 import type { StaffMember } from "../data/students";
 import { useSyncStatus } from "../data/syncStatus";
@@ -61,9 +66,13 @@ import {
   Stat,
   StudentAvatar,
   StudentContactDetails,
-  StudentDetails,
   StudentForm,
   StudentHome,
+  PersonPanel,
+  MentorHome,
+  WhoNeedsYou,
+  PaceRulesPage,
+  CohortShapePage,
   StudentProfileInsights,
   StudentRow,
   TeamManagement,
@@ -76,8 +85,20 @@ import {
   text,
 } from "./config";
 import type { Intervention, Language, Section } from "./config";
+import { downloadPeopleSheet } from "./exportPeopleSheet";
 import { useOnTrackKpis } from "./onTrack";
 import "./student-profile-insights.css";
+
+function followUpRoleName(role: string | undefined, ar: boolean) {
+  if (role === "manager") return ar ? "مدير البرنامج" : "Program Manager";
+  if (role === "mentor") return ar ? "منتور" : "Mentor";
+  return ar ? "عضو الفريق" : "Team member";
+}
+
+function isFollowUpAuthor(item: Intervention, sessionId: string, sessionName: string) {
+  if (item.authorId) return item.authorId === sessionId;
+  return Boolean(item.authorName && item.authorName === sessionName);
+}
 
 export function Dashboard({
   session: signedInSession,
@@ -98,14 +119,17 @@ export function Dashboard({
   const [sidebarHidden, setSidebarHidden] = useState(
     () => localStorage.getItem("pulse-sidebar-hidden") === "true",
   );
-  const usingLiveApi = (import.meta.env.VITE_STUDENTS_SOURCE ?? "api") === "api";
+  const usingLiveApi = usesLiveApi();
   const apiReadOnly = usingLiveApi;
   const [today, setToday] = useState(() => new Date());
   const [section, setSection] = useState<Section>("overview");
   const [memberProfileReturnSection, setMemberProfileReturnSection] =
     useState<Section>("students");
-  const [overviewTab, setOverviewTab] = useState("summary");
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [overviewTab, setOverviewTab] = useState(
+    signedInSession.role === "student" ? "home" : "summary",
+  );
+  const [mineOnly, setMineOnly] = useState(false);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [accounts, setAccounts] = useState<PulseAccount[]>(readAccounts);
   const [profileAccountId, setProfileAccountId] = useState(signedInSession.id);
   const [viewedMentorId, setViewedMentorId] = useState<string | null>(null);
@@ -122,7 +146,11 @@ export function Dashboard({
   const [status, setStatus] = useState("ALL");
   const [month, setMonth] = useState("ALL");
   const [sourceStatus, setSourceStatus] = useState("ALL");
+  const [cohortFilter, setCohortFilter] = useState("ALL");
+  const [xpSort, setXpSort] = useState<"none" | "desc" | "asc">("none");
+  const [pageSize, setPageSize] = useState(25);
   const [studentPage, setStudentPage] = useState(1);
+  const [exportingSheet, setExportingSheet] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selectedStudent, setSelectedStudent] = useState<StudentPaceRow | null>(
     null,
@@ -133,6 +161,7 @@ export function Dashboard({
   const [readOnlyProfile, setReadOnlyProfile] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationWrap = useRef<HTMLDivElement>(null);
+  const mainArea = useRef<HTMLElement>(null);
   const [completedNotifications, setCompletedNotifications] = useState<
     string[]
   >(() => {
@@ -201,8 +230,17 @@ export function Dashboard({
     document.documentElement.dir = "ltr";
   }, []);
   useEffect(() => {
-    setOverviewTab(session.role === "student" ? "progress" : "summary");
+    setOverviewTab(session.role === "student" ? "home" : "summary");
   }, [session.id, session.role]);
+  useEffect(() => {
+    const resetScroll = () => {
+      mainArea.current?.scrollTo({ top: 0, left: 0 });
+      window.scrollTo({ top: 0, left: 0 });
+    };
+    resetScroll();
+    const frame = window.requestAnimationFrame(resetScroll);
+    return () => window.cancelAnimationFrame(frame);
+  }, [section, viewedMentorId, overviewTab]);
   useEffect(() => {
     localStorage.setItem("pulse-sidebar-hidden", String(sidebarHidden));
   }, [sidebarHidden]);
@@ -497,22 +535,22 @@ export function Dashboard({
       .map((row) => `${row.studentId}:${row.mentorId ?? 0}`)
       .join(",")}`,
   });
-  const staffSeesAll = usingLiveApi && session.role !== "student";
   const visibleRows = visibleStudentsForRole(
     session.role,
     learnerRows,
     session.role === "mentor"
-      ? staffSeesAll
-        ? learnerRows.map((student) => student.login)
-        : [...myAssignedLogins]
+      ? mineOnly
+        ? [...myAssignedLogins]
+        : learnerRows.map((student) => student.login)
       : [],
     studentLogin,
   );
-  const visibleInterventionRows = isManager || staffSeesAll
-    ? learnerRows
-    : session.role === "mentor"
-      ? assignedRows
-      : [];
+  const visibleInterventionRows =
+    isManager
+      ? learnerRows
+      : session.role === "mentor"
+        ? assignedRows
+        : [];
   const selectedInterventionStudent = visibleInterventionRows.find(
     (student) => String(student.studentId) === interventionStudent,
   );
@@ -521,6 +559,14 @@ export function Dashboard({
       (student) => student.studentId === item.studentId,
     ),
   );
+  // Follow-ups page: program manager sees every note; mentors see only notes they submitted.
+  const followUpFeed = isManager
+    ? interventions
+    : session.role === "mentor"
+      ? interventions.filter((item) =>
+          isFollowUpAuthor(item, session.id, session.name),
+        )
+      : [];
   const canDeleteFollowUp = (item: Intervention) =>
     usingLiveApi
       ? item.canDelete === true
@@ -570,23 +616,33 @@ export function Dashboard({
   const unlinkedStudentRecords = accountScopeRows.filter(
     (student) => !linkedStudentLogins.has(normalizeLogin(student.login)),
   );
-  const filtered = useMemo(
-    () =>
-      visibleRows.filter(
-        (s) =>
-          (!search.trim() ||
-            `${s.displayName ?? ""} ${s.login}`
-              .toLowerCase()
-              .includes(search.trim().toLowerCase())) &&
-          (status === "ALL" || s.paceStatus === status) &&
-          (month === "ALL" || String(s.curriculumMonth) === month) &&
-          (sourceStatus === "ALL" || String(s.sourceStatus) === sourceStatus),
-      ),
-    [visibleRows, search, status, month, sourceStatus],
-  );
-  const studentPageCount = Math.max(1, Math.ceil(filtered.length / 25));
-  const pageRows = filtered.slice((studentPage - 1) * 25, studentPage * 25);
-  useEffect(() => { setStudentPage(1); }, [search, status, month, sourceStatus]);
+  const cohortOptions = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const student of visibleRows) {
+      if (student.cohortId == null) continue;
+      options.set(String(student.cohortId), student.cohortName || `Cohort ${student.cohortId}`);
+    }
+    return [...options.entries()];
+  }, [visibleRows]);
+  const filtered = useMemo(() => {
+    const rows = visibleRows.filter(
+      (s) =>
+        (!search.trim() ||
+          `${s.displayName ?? ""} ${s.login}`
+            .toLowerCase()
+            .includes(search.trim().toLowerCase())) &&
+        (status === "ALL" || s.paceStatus === status) &&
+        (month === "ALL" || String(s.curriculumMonth) === month) &&
+        (sourceStatus === "ALL" || String(s.sourceStatus) === sourceStatus) &&
+        (cohortFilter === "ALL" || String(s.cohortId ?? "") === cohortFilter),
+    );
+    if (xpSort === "none") return rows;
+    const direction = xpSort === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => ((a.xp ?? 0) - (b.xp ?? 0)) * direction);
+  }, [visibleRows, search, status, month, sourceStatus, cohortFilter, xpSort]);
+  const studentPageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageRows = filtered.slice((studentPage - 1) * pageSize, studentPage * pageSize);
+  useEffect(() => { setStudentPage(1); }, [search, status, month, sourceStatus, cohortFilter, xpSort, pageSize]);
   const activeKpiRows = visibleRows.filter(isInActiveKpiPopulation);
   const count = (keys: PaceStatus[]) =>
     activeKpiRows.filter((s) => keys.includes(s.paceStatus)).length;
@@ -660,6 +716,7 @@ export function Dashboard({
     setSection(next);
     if (next !== "team") setViewedMentorId(null);
     setNotificationsOpen(false);
+    setAccountSheetOpen(false);
   };
   const openMentorWorkspace = (mentor: PulseAccount) => {
     setViewedMentorId(mentor.id);
@@ -701,21 +758,6 @@ export function Dashboard({
     setShowInterventionForm(true);
     setSelectedStudent(null);
     nav("interventions");
-  };
-  const openStudentProfile = (student: StudentPaceRow) => {
-    const account = accounts.find(
-      (item) =>
-        item.role === "student" &&
-        normalizeLogin(item.studentLogin ?? "") ===
-          normalizeLogin(student.login),
-    );
-    setMemberProfileReturnSection(section);
-    setProfileStudent(student);
-    setReadOnlyProfile(false);
-    setProfileAccountId(account?.id ?? `student-record-${student.studentId}`);
-    setSelectedStudent(null);
-    setSection("member-profile");
-    setNotificationsOpen(false);
   };
   const openInterventionAuthor = (account: PulseAccount) => {
     openAccountProfile(account);
@@ -1294,19 +1336,34 @@ export function Dashboard({
   const viewedMentor = viewedMentorId
     ? mentorAccounts.find((account) => account.id === viewedMentorId)
     : undefined;
+  const studentPageTitles: Record<string, string> = rtl
+    ? { home: "الرئيسية", peers: "الزملاء", projects: "المشروع", path: "المسار", followups: "الملاحظات" }
+    : { home: "Home", peers: "Peers", projects: "Project", path: "Path", followups: "Notes" };
   const pageTitle = studentOverview
-    ? rtl
-      ? "تقدمي الدراسي"
-      : "My learning pulse"
+    ? studentPageTitles[overviewTab] ?? studentPageTitles.home
     : section === "settings"
       ? t.settingsTitle
       : section === "overview"
         ? t.overviewTitle
-        : section === "team" && viewedMentor
+        : section === "who-needs"
+          ? rtl
+            ? "من يحتاجك"
+            : "Who needs you"
+          : section === "pace-rules"
+            ? rtl
+              ? "قواعد التقدم"
+              : "Pace rules"
+            : section === "cohort-shape"
+              ? rtl
+                ? "شكل المجموعة"
+                : "Cohort shape"
+          : section === "team" && viewedMentor
           ? viewedMentor.name
           : section === "member-profile"
             ? viewedProfile.name
-            : t[section];
+            : section === "accounts"
+              ? t.accounts
+              : t[section as Exclude<Section, "who-needs" | "pace-rules" | "cohort-shape" | "member-profile">];
   const pageSubtitle = studentOverview
     ? rtl
       ? "تابع مستواك ونشاطك ومتابعات فريقك من مكان واحد."
@@ -1363,18 +1420,11 @@ export function Dashboard({
   const overviewSidebarItems =
     session.role === "student"
       ? [
-          { id: "progress", icon: <LayoutDashboard size={16} />, label: rtl ? "تقدمي" : "My progress" },
-          {
-            id: "cohort",
-            icon: <UsersRound size={16} />,
-            label: rtl ? "مقارنة الكوهورت" : "Cohort comparison",
-          },
-          { id: "projects", icon: <ClipboardList size={16} />, label: rtl ? "مشاريعي" : "My projects" },
-          {
-            id: "followups",
-            icon: <ClipboardList size={16} />,
-            label: rtl ? "المتابعات" : "Follow-ups",
-          },
+          { id: "home", icon: <LayoutDashboard size={16} />, label: rtl ? "الرئيسية" : "Home" },
+          { id: "peers", icon: <UsersRound size={16} />, label: rtl ? "الزملاء" : "Peers" },
+          { id: "projects", icon: <ClipboardList size={16} />, label: rtl ? "المشروع" : "Project" },
+          { id: "path", icon: <Layers3 size={16} />, label: rtl ? "المسار" : "Path" },
+          { id: "followups", icon: <ClipboardList size={16} />, label: rtl ? "الملاحظات" : "Notes" },
         ]
       : isManager || can("viewCohort")
         ? [
@@ -1392,68 +1442,46 @@ export function Dashboard({
           ]
         : [];
 
-  const mobileNavItems =
+  const mobilePages =
     session.role === "student"
+      ? overviewSidebarItems.map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          active: section === "overview" && overviewTab === item.id,
+          action: () => {
+            setOverviewTab(item.id);
+            nav("overview");
+          },
+        }))
+      : session.role === "mentor"
       ? [
-          {
-            label: rtl ? "تقدمي" : "My pace",
-            icon: <LayoutDashboard size={18} />,
-            active: () => section === "overview" && overviewTab === "progress",
-            action: () => {
-              setOverviewTab("progress");
-              nav("overview");
-            },
-          },
-          {
-            label: rtl ? "مساري" : "My path",
-            icon: <UsersRound size={18} />,
-            active: () => section === "overview" && overviewTab === "cohort",
-            action: () => {
-              setOverviewTab("cohort");
-              nav("overview");
-            },
-          },
-          {
-            label: rtl ? "مشاريعي" : "Project",
-            icon: <ClipboardList size={18} />,
-            active: () => section === "overview" && overviewTab === "projects",
-            action: () => {
-              setOverviewTab("projects");
-              nav("overview");
-            },
-          },
-          {
-            label: rtl ? "ملاحظات المنتور" : "Mentor notes",
-            icon: <ClipboardList size={18} />,
-            active: () => section === "overview" && overviewTab === "followups",
-            action: () => {
-              setOverviewTab("followups");
-              nav("overview");
-            },
-          },
+          { id: "overview", label: t.overview, icon: <LayoutDashboard size={18} />, active: section === "overview", action: () => nav("overview") },
+          { id: "who-needs", label: rtl ? "من يحتاجك" : "Who needs you", icon: <CircleAlert size={18} />, active: section === "who-needs", action: () => nav("who-needs") },
+          { id: "students", label: t.students, icon: <UsersRound size={18} />, active: section === "students", action: () => nav("students") },
+          { id: "interventions", label: t.interventions, icon: <ClipboardList size={18} />, active: section === "interventions", action: () => nav("interventions") },
+          { id: "manage", label: t.manage, icon: <UserRoundPlus size={18} />, active: section === "manage", action: () => nav("manage") },
+          { id: "settings", label: t.settings, icon: <SettingsIcon size={18} />, active: section === "settings", action: () => nav("settings") },
         ]
       : [
-          { label: rtl ? "نظرة عامة" : "Overview", icon: <LayoutDashboard size={18} />, active: () => section === "overview", action: () => nav("overview") },
-          ...(isManager || can("viewCohort")
-            ? [{ label: "Students", icon: <UsersRound size={18} />, active: () => section === "students", action: () => nav("students") }]
-            : []),
-          ...(isManager || can("manageInterventions")
-            ? [
-                {
-                  label: rtl ? "المتابعات" : "Follow-ups",
-                  icon: <ClipboardList size={18} />,
-                  active: () => section === "interventions",
-                  action: () => nav("interventions"),
-                },
-              ]
-            : []),
-          ...(isManager
-            ? [{ label: rtl ? "المزيد" : "More", icon: <SettingsIcon size={18} />, active: () => ["team", "manage", "settings"].includes(section), action: () => setMobileMoreOpen((open) => !open) }]
-            : [
-                ...(can("manageStudents") ? [{ label: rtl ? "إدارة" : "Manage", icon: <UserRoundPlus size={18} />, active: () => section === "manage", action: () => nav("manage") }] : []),
-                { label: rtl ? "الإعدادات" : "Settings", icon: <SettingsIcon size={18} />, active: () => section === "settings", action: () => nav("settings") },
-              ]),
+          { id: "overview", label: t.overview, icon: <LayoutDashboard size={18} />, active: section === "overview", action: () => nav("overview") },
+          { id: "students", label: t.students, icon: <UsersRound size={18} />, active: section === "students", action: () => nav("students") },
+          { id: "team", label: rtl ? "المنتورز" : "Mentors", icon: <ContactRound size={18} />, active: section === "team", action: () => nav("team") },
+          { id: "interventions", label: t.interventions, icon: <ClipboardList size={18} />, active: section === "interventions", action: () => nav("interventions") },
+          { id: "pace-rules", label: rtl ? "قواعد التقدم" : "Pace rules", icon: <Layers3 size={18} />, active: section === "pace-rules", action: () => nav("pace-rules") },
+          { id: "cohort-shape", label: rtl ? "شكل المجموعة" : "Cohort shape", icon: <LayoutDashboard size={18} />, active: section === "cohort-shape", action: () => nav("cohort-shape") },
         ];
+  const bottomPages = mobilePages.slice(0, 3);
+  const roleLabel =
+    session.role === "manager"
+      ? rtl
+        ? "مدير البرنامج"
+        : "Program Manager"
+      : session.role === "mentor"
+        ? t.mentor
+        : rtl
+          ? "طالب"
+          : "Student";
 
   // Render the shared navigation shell, role-specific workspace, and overlays.
   return (
@@ -1465,7 +1493,10 @@ export function Dashboard({
         <div className="sidebar-head">
           <button
             className="brand brand-button"
-            onClick={() => nav("overview")}
+            onClick={() => {
+              if (session.role === "student") setOverviewTab("home");
+              nav("overview");
+            }}
             aria-label="Nextera Pulse home"
           >
             <img
@@ -1504,60 +1535,40 @@ export function Dashboard({
           </span>
         </div>
         <nav className="nav-list" aria-label="Main navigation">
-          {(isManager || can("viewProgress")) && (
-            <NavItem icon={<LayoutDashboard size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
-          )}
-          {(isManager || (session.role === "mentor" && can("viewCohort"))) && (
-            <NavItem
-              icon={<UsersRound size={18} />}
-              label={t.students}
-              active={section === "students"}
-              onClick={() => nav("students")}
-            />
-          )}
-          {(isManager ||
-            (session.role === "mentor" && can("manageInterventions"))) && (
-            <NavItem
-              icon={<ClipboardList size={18} />}
-              label={t.interventions}
-              active={section === "interventions"}
-              onClick={() => nav("interventions")}
-            />
-          )}
-          {(isManager ||
-            (session.role === "mentor" && can("manageStudents"))) && (
-            <NavItem
-              icon={<UserRoundPlus size={18} />}
-              label={t.manage}
-              active={section === "manage"}
-              onClick={() => nav("manage")}
-            />
-          )}
-          {!usingLiveApi && (isManager ||
-            (session.role === "mentor" && can("manageAccounts"))) && (
-            <NavItem
-              icon={<ShieldCheck size={18} />}
-              label={t.accounts}
-              active={section === "accounts"}
-              onClick={() => nav("accounts")}
-            />
-          )}
-          {(isManager || session.role === "mentor") && (
-            <NavItem
-              icon={<UsersRound size={18} />}
-              label={t.team}
-              active={section === "team"}
-              onClick={() => nav("team")}
-            />
-          )}
-          {session.role !== "student" && (
-            <NavItem
-              icon={<SettingsIcon size={18} />}
-              label={t.settings}
-              active={section === "settings"}
-              onClick={() => nav("settings")}
-            />
-          )}
+          {session.role === "student"
+            ? overviewSidebarItems.map((item) => (
+                <NavItem
+                  key={item.id}
+                  icon={item.icon}
+                  label={item.label}
+                  active={section === "overview" && overviewTab === item.id}
+                  onClick={() => {
+                    setOverviewTab(item.id);
+                    nav("overview");
+                  }}
+                />
+              ))
+            : session.role === "mentor"
+              ? (
+                <>
+                  <NavItem icon={<LayoutDashboard size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
+                  <NavItem icon={<CircleAlert size={18} />} label={rtl ? "من يحتاجك" : "Who needs you"} active={section === "who-needs"} onClick={() => nav("who-needs")} />
+                  <NavItem icon={<UsersRound size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
+                  <NavItem icon={<ClipboardList size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
+                  <NavItem icon={<UserRoundPlus size={18} />} label={t.manage} active={section === "manage"} onClick={() => nav("manage")} />
+                  <NavItem icon={<SettingsIcon size={18} />} label={t.settings} active={section === "settings"} onClick={() => nav("settings")} />
+                </>
+              )
+              : (
+                <>
+                  <NavItem icon={<LayoutDashboard size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
+                  <NavItem icon={<UsersRound size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
+                  <NavItem icon={<ContactRound size={18} />} label={rtl ? "المنتورز" : "Mentors"} active={section === "team"} onClick={() => nav("team")} />
+                  <NavItem icon={<ClipboardList size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
+                  <NavItem icon={<Layers3 size={18} />} label={rtl ? "قواعد التقدم" : "Pace rules"} active={section === "pace-rules"} onClick={() => nav("pace-rules")} />
+                  <NavItem icon={<LayoutDashboard size={18} />} label={rtl ? "شكل المجموعة" : "Cohort shape"} active={section === "cohort-shape"} onClick={() => nav("cohort-shape")} />
+                </>
+              )}
         </nav>
         <div className="sidebar-bottom">
           <div className="user-card">
@@ -1572,15 +1583,20 @@ export function Dashboard({
                     : "Student"}
               </small>
             </div>
+            <button
+              className="signout"
+              type="button"
+              onClick={onSignOut}
+              aria-label={rtl ? "تسجيل الخروج" : "Sign out"}
+              title={rtl ? "تسجيل الخروج" : "Sign out"}
+            >
+              <LogOut size={16} aria-hidden="true" />
+            </button>
           </div>
-          <button className="logout-button" type="button" onClick={onSignOut}>
-            <LogOut size={16} aria-hidden="true" />
-            <span>Log out</span>
-          </button>
         </div>
       </aside>
 
-      <main className="main-area">
+      <main className="main-area" ref={mainArea}>
         <header className="topbar">
           <button
             className="icon-button sidebar-toggle"
@@ -1607,6 +1623,15 @@ export function Dashboard({
             <b>{pageTitle}</b>
           </div>
           <div className="top-actions">
+            <button
+              className="icon-button mobile-account"
+              type="button"
+              aria-label={rtl ? "الحساب" : "Account"}
+              aria-expanded={accountSheetOpen}
+              onClick={() => setAccountSheetOpen((open) => !open)}
+            >
+              <ProfileAvatar account={session} size="small" />
+            </button>
             <button
               className="icon-button theme-toggle"
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -1732,7 +1757,7 @@ export function Dashboard({
             (section === "overview" || section === "students") && (
               <div className="stats-grid">
                 <Stat
-                  icon="♙"
+                  icon={<UsersRound size={18} />}
                   label={rtl ? "طلاب ضمن مؤشرات النشاط" : "Active KPI students"}
                   value={activeKpiRows.length}
                   foot={
@@ -1743,7 +1768,7 @@ export function Dashboard({
                   color="mint"
                 />
                 <Stat
-                  icon="↗"
+                  icon={<TrendingUp size={18} />}
                   label={t.on}
                   value={count(["GREEN"])}
                   foot={
@@ -1754,7 +1779,7 @@ export function Dashboard({
                   color="green"
                 />
                 <Stat
-                  icon="◉"
+                  icon={<CircleAlert size={18} />}
                   label={t.attention}
                   value={count(["YELLOW", "RED"])}
                   foot={
@@ -1765,7 +1790,7 @@ export function Dashboard({
                   color="amber"
                 />
                 <Stat
-                  icon="Ⅱ"
+                  icon={<Pause size={18} />}
                   label={t.paused}
                   value={
                     visibleRows.filter((s) => s.paceStatus === "PAUSED").length
@@ -1804,6 +1829,7 @@ export function Dashboard({
                     accounts={accounts}
                     lang={lang}
                     onSelect={setSelectedStudent}
+                    onViewAll={() => nav("students")}
                     labels={t}
                   />
                 </>
@@ -1856,6 +1882,7 @@ export function Dashboard({
                 onOpenProfile={openInterventionAuthor}
                 activeTab={overviewTab}
                 onActiveTabChange={setOverviewTab}
+                onSelectStudent={setSelectedStudent}
               />
             ) : (
               <NoAccess lang={lang} />
@@ -1863,61 +1890,36 @@ export function Dashboard({
           {section === "overview" &&
             session.role === "mentor" &&
             (can("viewProgress") ? (
-              can("viewCohort") ? (
-                <div className="mentor-dashboard-sections">
-                  <OverviewSectionTabs
-                    label={rtl ? "أقسام النظرة العامة" : "Overview sections"}
-                    active={overviewTab}
-                    onChange={setOverviewTab}
-                    items={overviewSidebarItems}
-                  />
-                  {overviewTab === "summary" && (
-                    <OverviewPanel
-                      rows={activeKpiRows}
-                      accounts={accounts}
-                      lang={lang}
-                      onSelect={setSelectedStudent}
-                      labels={t}
-                    />
-                  )}
-                  {overviewTab === "learning" && (
-                    <MentorAnalytics
-                      rows={visibleRows}
-                      interventions={
-                        can("manageInterventions")
-                          ? interventions.filter((item) =>
-                              visibleRows.some(
-                                (student) =>
-                                  student.studentId === item.studentId,
-                              ),
-                            )
-                          : []
-                      }
-                      lang={lang}
-                      onSelect={setSelectedStudent}
-                      comparisonRows={rows}
-                      accounts={accounts}
-                      mentors={mentorAccounts}
-                      includeProjects={false}
-                    />
-                  )}
-                  {overviewTab === "projects" && (
-                    <ProjectProgress
-                      rows={rows}
-                      accounts={accounts}
-                      mentors={mentorAccounts}
-                      lang={lang}
-                      view="cohort"
-                      onSelectStudent={setSelectedStudent}
-                    />
-                  )}
-                </div>
-              ) : (
-                <NoAccess lang={lang} />
-              )
+              <MentorHome
+                rows={learnerRows}
+                assignedLogins={myAssignedLogins}
+                lang={lang}
+                onSelect={setSelectedStudent}
+                onViewAll={() => nav("who-needs")}
+                mentors={mentorAccounts}
+                onOpenMentor={openMentorWorkspace}
+              />
             ) : (
               <NoAccess lang={lang} />
             ))}
+          {section === "who-needs" && session.role === "mentor" && (
+            <WhoNeedsYou
+              rows={assignedRows.length ? assignedRows : learnerRows}
+              lang={lang}
+              onSelect={setSelectedStudent}
+            />
+          )}
+          {section === "pace-rules" && isManager && (
+            <PaceRulesPage rule={data?.paceRule} lang={lang} />
+          )}
+          {section === "cohort-shape" && isManager && (
+            <CohortShapePage
+              rows={learnerRows}
+              accounts={accounts}
+              mentors={mentorAccounts}
+              lang={lang}
+            />
+          )}
           {(isManager || (session.role === "mentor" && can("viewCohort"))) &&
             section === "students" && (
               <section className="table-panel">
@@ -1930,12 +1932,58 @@ export function Dashboard({
                         : "Pace, gaps, and 01Edu status come from the server. This screen does not recalculate them."}
                     </p>
                   </div>
-                  <span className="cohort-pill">
-                    <span />
-                    {data?.cohortName ?? "01 Coding · Cohort 2"}
-                  </span>
+                  <div className="table-heading-actions">
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={!data || exportingSheet}
+                      onClick={() => {
+                        if (!data) return;
+                        setExportingSheet(true);
+                        downloadPeopleSheet({
+                          students: visibleRows,
+                          accounts,
+                          staff,
+                          interventions: visibleInterventions,
+                          cohortName: data.cohortName,
+                          snapshotDate: data.snapshotDate,
+                          live: usingLiveApi,
+                        })
+                          .then(() =>
+                            setMessage(
+                              "People sheet downloaded. It includes students, project progress, follow-ups, and staff.",
+                            ),
+                          )
+                          .catch((error) =>
+                            setMessage(
+                              error instanceof Error
+                                ? error.message
+                                : "Could not build the people sheet.",
+                            ),
+                          )
+                          .finally(() => setExportingSheet(false));
+                      }}
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      {exportingSheet ? "Preparing sheet…" : "Download sheet"}
+                    </button>
+                    <span className="cohort-pill">
+                      <span />
+                      {data?.cohortName ?? "01 Coding · Cohort 2"}
+                    </span>
+                  </div>
                 </div>
                 <div className="filter-bar">
+                  {session.role === "mentor" && (
+                    <div className="scope-filter" role="group" aria-label={rtl ? "تصفية الطلاب" : "Filter students"}>
+                      <button type="button" aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>
+                        {rtl ? "كل المجموعة" : "Whole cohort"}
+                      </button>
+                      <button type="button" aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>
+                        {rtl ? "طلابي" : "My students"}
+                      </button>
+                    </div>
+                  )}
                   <label className="search-box">
                     <Search size={16} aria-hidden="true" />
                     <input
@@ -1990,7 +2038,25 @@ export function Dashboard({
                       <option key={value} value={value}>{value}</option>
                     ))}
                   </select>
-                  {(search || status !== "ALL" || month !== "ALL" || sourceStatus !== "ALL") && (
+                  <select
+                    value={cohortFilter}
+                    onChange={(e) => setCohortFilter(e.target.value)}
+                    aria-label="Cohort"
+                  >
+                    <option value="ALL">{rtl ? "كل الدفعات" : "All cohorts"}</option>
+                    {cohortOptions.map(([id, name]) => (
+                      <option key={id} value={id}>{name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className={`sort-toggle${xpSort === "none" ? "" : " active"}`}
+                    aria-pressed={xpSort !== "none"}
+                    onClick={() => setXpSort((current) => current === "none" ? "desc" : current === "desc" ? "asc" : "none")}
+                  >
+                    {xpSort === "desc" ? "XP ↓" : xpSort === "asc" ? "XP ↑" : "Sort by XP"}
+                  </button>
+                  {(search || status !== "ALL" || month !== "ALL" || sourceStatus !== "ALL" || cohortFilter !== "ALL" || xpSort !== "none") && (
                     <button
                       className="clear-filters"
                       onClick={() => {
@@ -1998,6 +2064,8 @@ export function Dashboard({
                         setStatus("ALL");
                         setMonth("ALL");
                         setSourceStatus("ALL");
+                        setCohortFilter("ALL");
+                        setXpSort("none");
                       }}
                     >
                       {t.clear}
@@ -2035,6 +2103,8 @@ export function Dashboard({
                           <th>{t.gap}</th>
                           <th>{t.status}</th>
                           <th>01Edu status</th>
+                          <th>{rtl ? "الدفعة" : "Cohort"}</th>
+                          <th>XP</th>
                           <th />
                         </tr>
                       </thead>
@@ -2050,20 +2120,23 @@ export function Dashboard({
                         ))}
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={8}>
+                            <td colSpan={10}>
                               <div className="empty-state">
                                 <span>⌕</span>
                                 <b>{t.empty}</b>
                                 {(search ||
                                   status !== "ALL" ||
                                   month !== "ALL" ||
-                                  sourceStatus !== "ALL") && (
+                                  sourceStatus !== "ALL" ||
+                                  cohortFilter !== "ALL") && (
                                   <button
                                     onClick={() => {
                                       setSearch("");
                                       setStatus("ALL");
                                       setMonth("ALL");
                                       setSourceStatus("ALL");
+                                      setCohortFilter("ALL");
+                                      setXpSort("none");
                                     }}
                                   >
                                     {t.clear}
@@ -2088,14 +2161,28 @@ export function Dashboard({
                         <span>{t.target} <b>{student.minimumLevel ?? "—"} / {student.expectedLevel ?? "—"}</b></span>
                         <span>Gap to min <b>{student.gapToMinimum ?? "—"}</b></span>
                         <span>01Edu status <b>{student.sourceStatus || "—"}</b></span>
+                        <span>{rtl ? "الدفعة" : "Cohort"} <b>{student.cohortName || "—"}</b></span>
+                        <span>XP <b>{student.xp ?? 0}</b></span>
                       </button>
                     ))}
                   </div>
                 )}
-                {data && filtered.length > 25 && (
+                {data && filtered.length > 0 && (
                   <nav className="table-pagination" aria-label="Student pages">
-                    <span>{(studentPage - 1) * 25 + 1}–{Math.min(studentPage * 25, filtered.length)} of {filtered.length}</span>
+                    <span>{(studentPage - 1) * pageSize + 1}–{Math.min(studentPage * pageSize, filtered.length)} of {filtered.length}</span>
                     <div>
+                      <label>
+                        {rtl ? "في الصفحة" : "Per page"}
+                        <select
+                          value={pageSize}
+                          aria-label="Students per page"
+                          onChange={(event) => setPageSize(Number(event.target.value))}
+                        >
+                          {[10, 25, 50, 100].map((size) => (
+                            <option key={size} value={size}>{size}</option>
+                          ))}
+                        </select>
+                      </label>
                       <button type="button" disabled={studentPage <= 1} onClick={() => setStudentPage((page) => Math.max(1, page - 1))}>Previous</button>
                       <b>{studentPage} / {studentPageCount}</b>
                       <button type="button" disabled={studentPage >= studentPageCount} onClick={() => setStudentPage((page) => Math.min(studentPageCount, page + 1))}>Next</button>
@@ -2137,12 +2224,6 @@ export function Dashboard({
                       : `＋ ${t.addIntervention}`}
                   </button>
                 </div>
-                {apiReadOnly && (
-                  <p className="api-readonly-note" role="status">
-                    Read-only API connection: follow-up changes wait for backend
-                    write endpoints. No changes will be reported as saved.
-                  </p>
-                )}
                 {showInterventionForm && (
                   <form
                     className="intervention-form"
@@ -2189,11 +2270,28 @@ export function Dashboard({
                     lang={lang}
                   />
                 )}
-                {visibleInterventions.length ? (
+                {followUpFeed.length ? (
                   <div className="intervention-list">
-                    {visibleInterventions.map((item) => {
-                      const student = visibleInterventionRows.find(
+                    {followUpFeed.map((item) => {
+                      const student = learnerRows.find(
                         (s) => s.studentId === item.studentId,
+                      );
+                      const author =
+                        accounts.find(
+                          (account) => account.id === item.authorId,
+                        ) ??
+                        accounts.find(
+                          (account) =>
+                            Boolean(item.authorName) &&
+                            account.name === item.authorName,
+                        );
+                      const authorName =
+                        item.authorName ||
+                        author?.name ||
+                        (rtl ? "عضو الفريق" : "Team member");
+                      const authorRoleLabel = followUpRoleName(
+                        item.authorRole || author?.role,
+                        rtl,
                       );
                       return (
                         <article className="intervention-item" key={item.id}>
@@ -2213,8 +2311,28 @@ export function Dashboard({
                                 (rtl ? "طالب غير معروف" : "Unknown student")}
                             </b>
                             <p>{item.note}</p>
-                            <small>
-                              {dateText(item.createdAt.slice(0, 10), lang)}
+                            <small className="follow-up-meta">
+                              <b>{authorName}</b>
+                              <span
+                                className={
+                                  authorName.trim().toLowerCase() ===
+                                  authorRoleLabel.toLowerCase()
+                                    ? "follow-up-role-redundant"
+                                    : "follow-up-role"
+                                }
+                              >
+                                {authorRoleLabel}
+                              </span>
+                              <time dateTime={item.createdAt}>
+                                {dateText(item.createdAt.slice(0, 10), lang)}
+                              </time>
+                              {item.performedByName && (
+                                <span className="intervention-operator">
+                                  {rtl
+                                    ? `نفّذها ${item.performedByName}`
+                                    : `Performed by ${item.performedByName}`}
+                                </span>
+                              )}
                             </small>
                           </div>
                           {canDeleteFollowUp(item) && (
@@ -2452,40 +2570,79 @@ export function Dashboard({
         </section>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {mobileNavItems.map((item) => (
+        {bottomPages.map((item) => (
           <button
             type="button"
-            key={item.label}
-            className={item.active?.() ? "active" : ""}
+            key={item.id}
+            className={item.active ? "active" : ""}
             onClick={item.action}
           >
             <span aria-hidden="true">{item.icon}</span>
             <b>{item.label}</b>
           </button>
         ))}
+        <button
+          type="button"
+          className={accountSheetOpen ? "active" : ""}
+          aria-expanded={accountSheetOpen}
+          onClick={() => setAccountSheetOpen((open) => !open)}
+        >
+          <span aria-hidden="true"><SettingsIcon size={18} /></span>
+          <b>{rtl ? "القائمة" : "Menu"}</b>
+        </button>
       </nav>
-      {mobileMoreOpen && isManager && (
-        <nav className="mobile-more-menu" aria-label={rtl ? "روابط إضافية" : "More pages"}>
-          {[
-            { label: t.team, icon: <UsersRound size={17} />, target: "team" as const },
-            { label: t.manage, icon: <UserRoundPlus size={17} />, target: "manage" as const },
-            { label: t.settings, icon: <SettingsIcon size={17} />, target: "settings" as const },
-          ].map((item) => (
-            <button key={item.target} type="button" onClick={() => { nav(item.target); setMobileMoreOpen(false); }}>
-              {item.icon}<span>{item.label}</span>
+      {accountSheetOpen && (
+        <>
+          <button
+            className="account-sheet-backdrop"
+            type="button"
+            aria-label={rtl ? "إغلاق القائمة" : "Close menu"}
+            onClick={() => setAccountSheetOpen(false)}
+          />
+          <section className="account-sheet" aria-label={rtl ? "القائمة" : "Menu"}>
+            <header className="account-sheet-user">
+              <ProfileAvatar account={session} size="small" />
+              <div>
+                <b>{session.name}</b>
+                <small>{roleLabel}</small>
+              </div>
+            </header>
+            <div className="account-sheet-links">
+              {mobilePages.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={item.active ? "active" : ""}
+                  onClick={item.action}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+            <button className="account-sheet-logout" type="button" onClick={onSignOut}>
+              <LogOut size={18} aria-hidden="true" />
+              <span>{rtl ? "تسجيل الخروج" : "Log out"}</span>
             </button>
-          ))}
-        </nav>
+          </section>
+        </>
       )}
-      {selectedStudent && session.role !== "student" && (
-        <StudentDetails
+      {selectedStudent && (
+        <PersonPanel
           student={selectedStudent}
           accounts={accounts}
           lang={lang}
-          interventions={interventions}
-          canTakeAction={viewedMentor ? false : can("manageInterventions")}
+          canTakeAction={
+            Boolean(
+              session.role !== "student" &&
+                !viewedMentor &&
+                (session.role === "manager" ||
+                  (session.role === "mentor" &&
+                    myAssignedLogins.has(normalizeLogin(selectedStudent.login)))) &&
+                can("manageInterventions"),
+            )
+          }
           onTakeAction={openStudentIntervention}
-          onViewProfile={openStudentProfile}
           onClose={() => setSelectedStudent(null)}
         />
       )}

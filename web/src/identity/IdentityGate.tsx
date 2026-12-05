@@ -5,7 +5,7 @@ import type { PulseAccount, PulseRole, PulseSession } from './types';
 import { identityCopy } from './copy';
 import { demoSession } from './defaults';
 import { sessionFromIdentity } from './fromAcademy';
-import { signInWithAcademyLogin, usesLiveApi } from '../data/students';
+import { apiConfigured, demoSessionKey, signInWithAcademyLogin, signInWithRole } from '../data/students';
 
 export function IdentityGate({ lang, onSignIn }: { lang: 'en' | 'ar'; onSignIn: (session: PulseSession) => void; }) {
   const ar = lang === 'ar', t = identityCopy[lang];
@@ -22,7 +22,7 @@ export function IdentityGate({ lang, onSignIn }: { lang: 'en' | 'ar'; onSignIn: 
   const [password, setPassword] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const live = usesLiveApi();
+  const live = apiConfigured();
   useEffect(() => {
     const page = document.querySelector<HTMLElement>('.auth-page');
     if (!page || !window.matchMedia('(pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -84,9 +84,30 @@ export function IdentityGate({ lang, onSignIn }: { lang: 'en' | 'ar'; onSignIn: 
     }
     finally { setBusy(false); }
   };
-  // Demo previews exist only with mock data. In live mode the only way in is a
-  // real 01Edu sign-in; the API decides the role.
-  const enterRole = (role: PulseRole) => { if (!live) onSignIn(demoSession(role)); };
+  const enterRole = async (role: PulseRole) => {
+    if (!live) {
+      onSignIn(demoSession(role));
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    try {
+      localStorage.removeItem(demoSessionKey);
+      const person = await signInWithRole(role);
+      onSignIn(sessionFromIdentity(person));
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      setNotice(
+        code === 'NOT_IN_COHORT'
+          ? (ar ? 'لا يوجد حساب 01Edu مزامَن لهذا الدور بعد.' : 'No synced 01Edu account has this role yet.')
+          : code === 'ROLE_PREVIEW_DISABLED'
+            ? (ar ? 'سجّل الدخول باسم 01Edu وكلمة المرور.' : 'Sign in with your 01Edu login and password.')
+            : (ar ? 'تعذر فتح الحساب الحي. تأكد أن الواجهة الخلفية تعمل.' : 'Could not open a live account. Check that the API is running.'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
   return <main className="auth-page" dir={ar ? 'rtl' : 'ltr'}>
     <div className="auth-glow glow-one" /><div className="auth-glow glow-two" />
     <header className="auth-top"><a className="auth-brand" href="#"><img src={logo} alt="Nextera" /><span><b>PULSE</b><small>STUDENT SUCCESS</small></span></a><div className="auth-top-actions"><button className="auth-theme-toggle" onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? (ar ? 'تفعيل الوضع الفاتح' : 'Switch to light mode') : (ar ? 'تفعيل الوضع الداكن' : 'Switch to dark mode')} title={theme === 'dark' ? (ar ? 'الوضع الفاتح' : 'Light mode') : (ar ? 'الوضع الداكن' : 'Dark mode')}>{theme === 'dark' ? '☀' : '☾'}</button></div></header>
@@ -95,7 +116,7 @@ export function IdentityGate({ lang, onSignIn }: { lang: 'en' | 'ar'; onSignIn: 
         <div className="learning-console"><div className="console-top"><i/><i/><i/><span>learning-path.js</span></div><div className="console-code"><span>01</span> <b>const</b> journey = <em>[</em><br/><span>02</span> &nbsp; <strong>learn</strong>, build, grow<br/><span>03</span> <em>]</em>;<i className="console-caret"/></div><div className="console-progress"><i/></div></div>
         <div className="path-node node-learn magnetic-item"><span>01</span><b>{ar ? 'تعلّم' : 'LEARN'}</b></div><div className="path-node node-build magnetic-item"><span>{'</>'}</span><b>{ar ? 'طبّق' : 'BUILD'}</b></div><div className="path-node node-grow magnetic-item"><span>↗</span><b>{ar ? 'تقدّم' : 'GROW'}</b></div>
       </div></div>
-      <div className="auth-card"><span className="auth-card-mark">✦</span><div className="eyebrow">{ar ? 'أهلًا بك في Nextera Pulse' : 'WELCOME TO NEXTERA PULSE'}</div><h2>{t.signIn}</h2><p>{live ? (ar ? 'سجّل الدخول بنفس اسم الدخول وكلمة المرور في 01Edu.' : 'Sign in with the same 01Edu login and password.') : t.intro}</p>{live ? <form className="auth-form" onSubmit={submit}><label>{ar ? 'اسم الدخول في 01Edu' : '01Edu username'}<input autoComplete="username" value={login} onChange={event => setLogin(event.target.value)} required /></label><label>{t.password}<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label><button className="primary-button auth-submit" type="submit" disabled={busy}>{busy ? '…' : t.continue} <span>→</span></button></form> : <form className="auth-form" onSubmit={submit}><label>{t.email}<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" required /></label><label>{t.password}<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label><button className="primary-button auth-submit" type="submit" disabled={busy}>{busy ? '…' : t.continue} <span>→</span></button></form>}{!live && <><div className="auth-divider"><span>{ar ? 'أو جرّب النسخة' : 'OR PREVIEW THE DEMO'}</span></div><div className="demo-actions"><button type="button" onClick={() => enterRole('manager')} disabled={busy}>{t.demoManager} ↗</button><button type="button" onClick={() => enterRole('mentor')} disabled={busy}>{t.demoMentor} ↗</button><button type="button" onClick={() => enterRole('student')} disabled={busy}>{t.demoStudent} ↗</button></div></>}{!live && <button className="google-button" onClick={() => setNotice(t.googleNote)}><b className="google-g" aria-hidden="true">G</b><span>{t.google}</span></button>}{notice && <p className="auth-notice" role="status">{notice}</p>}{!live && <small className="auth-legal">{t.demoNote}</small>}</div></section>
+      <div className="auth-card"><span className="auth-card-mark">✦</span><div className="eyebrow">{ar ? 'أهلًا بك في Nextera Pulse' : 'WELCOME TO NEXTERA PULSE'}</div><h2>{t.signIn}</h2><p>{live ? (ar ? 'سجّل الدخول بنفس اسم الدخول وكلمة المرور في 01Edu.' : 'Sign in with the same 01Edu login and password.') : t.intro}</p>{live ? <form className="auth-form" onSubmit={submit}><label>{ar ? 'اسم الدخول في 01Edu' : '01Edu username'}<input autoComplete="username" value={login} onChange={event => setLogin(event.target.value)} required /></label><label>{t.password}<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label><button className="primary-button auth-submit" type="submit" disabled={busy}>{busy ? '…' : t.continue} <span>→</span></button></form> : <form className="auth-form" onSubmit={submit}><label>{t.email}<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" required /></label><label>{t.password}<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label><button className="primary-button auth-submit" type="submit" disabled={busy}>{busy ? '…' : t.continue} <span>→</span></button></form>}<div className="auth-divider"><span>{ar ? 'أو ادخل بدور واحد' : 'OR SIGN IN AS ONE ROLE'}</span></div><div className="demo-actions"><button type="button" onClick={() => enterRole('manager')} disabled={busy}>{t.demoManager}</button><button type="button" onClick={() => enterRole('mentor')} disabled={busy}>{t.demoMentor}</button><button type="button" onClick={() => enterRole('student')} disabled={busy}>{t.demoStudent}</button></div>{!live && <button className="google-button" onClick={() => setNotice(t.googleNote)}><b className="google-g" aria-hidden="true">G</b><span>{t.google}</span></button>}{notice && <p className="auth-notice" role="status">{notice}</p>}<small className="auth-legal">{t.demoNote}</small></div></section>
     <footer className="auth-footer"><span>© 2026 Nextera Pulse</span><span>{ar ? 'مدعوم من Nextera × 01 Coding' : 'Powered by Nextera × 01 Coding'}</span></footer>
   </main>;
 }
