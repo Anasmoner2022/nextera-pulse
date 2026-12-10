@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
 import type { StudentPaceRow } from '../../domain';
 import { ProfileAvatar } from '../../identity';
@@ -120,11 +121,32 @@ export function TeamManagement({ mentors, rows, lang, onUpdate, onAssign }: Team
   const ar = lang === 'ar';
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'assigned' | 'unassigned'>('all');
+  const filterTabsRef = useRef<HTMLDivElement>(null);
   const assignedTo = (login: string) => mentors.find(mentor => (mentor.assignedStudentLogins ?? []).some(item => normalizeLogin(item) === normalizeLogin(login)))?.id ?? '';
   const matchingRows = rows.filter(student => `${student.displayName ?? ''} ${student.login}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const visibleRows = matchingRows.filter(student => filter === 'all' || (filter === 'assigned' ? Boolean(assignedTo(student.login)) : !assignedTo(student.login)));
   const assignedCount = rows.filter(student => assignedTo(student.login)).length;
   const unassignedCount = rows.length - assignedCount;
+  const filterOptions = [
+    ['all', ar ? 'الكل' : 'All', rows.length],
+    ['unassigned', ar ? 'بحاجة لمنتور' : 'Needs mentor', unassignedCount],
+    ['assigned', ar ? 'تم إسنادهم' : 'Assigned', assignedCount],
+  ] as const;
+  const handleFilterTabKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const idx = filterOptions.findIndex(([key]) => key === filter);
+    const rtl = filterTabsRef.current ? getComputedStyle(filterTabsRef.current).direction === 'rtl' : false;
+    const prevKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+    const nextKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+    let next = -1;
+    if (event.key === nextKey) next = (idx + 1) % filterOptions.length;
+    else if (event.key === prevKey) next = (idx - 1 + filterOptions.length) % filterOptions.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = filterOptions.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    setFilter(filterOptions[next][0]);
+    filterTabsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
 
   return <section className="table-panel team-management-panel">
     <header className="team-management-intro"><div><p>{ar ? 'نظّم سعة المنتورز وتابع إسناد كل طالب من مكان واحد.' : 'Set mentor capacity and manage student assignments in one place.'}</p></div></header>
@@ -137,8 +159,8 @@ export function TeamManagement({ mentors, rows, lang, onUpdate, onAssign }: Team
       <div className="team-mentor-grid">{mentors.map(mentor => { const assigned = rows.filter(student => assignedTo(student.login) === mentor.id).length; const capacity = mentor.capacityLimit ?? Math.max(20, rows.length); return <article className="team-mentor-card" key={mentor.id}><div className="team-mentor-card-head"><ProfileAvatar account={mentor} size="medium" /><div className="team-mentor-identity"><b>{mentor.name}</b><small>{mentor.email}</small></div><span className="role-pill mentor">{ar ? 'منتور' : 'Mentor'}</span></div><div className="team-capacity-summary"><span>{ar ? 'الطلاب المسندون' : 'Assigned students'}</span><b>{assigned} {ar ? 'من' : 'of'} {capacity}</b></div><div className="team-capacity-track" role="img" aria-label={`${assigned} of ${capacity} assigned`}><i style={{ width: `${capacity ? Math.min(100, (assigned / capacity) * 100) : 0}%` }} /></div><label className="capacity-editor">{ar ? 'الحد الأقصى للطلاب' : 'Capacity limit'}<input aria-label={`${mentor.name} capacity`} type="number" min={assigned} max="500" value={capacity} onChange={event => onUpdate({ ...mentor, capacityLimit: Math.max(assigned, Number(event.target.value) || 0) })} /></label></article>;})}{!mentors.length && <div className="empty-state"><b>{ar ? 'لا يوجد منتورز في الفريق بعد' : 'No mentors in the team yet'}</b></div>}</div>
     </section>
     <section className="team-assignment-section"><header className="team-roster-header"><div><span className="eyebrow">{ar ? 'توزيع الطلاب' : 'STUDENT ROSTER'}</span><h3>{ar ? 'إسناد الطلاب' : 'Student assignments'}</h3></div><div className="team-roster-tools"><small>{ar ? `عرض ${visibleRows.length} من ${rows.length} طالب` : `Showing ${visibleRows.length} of ${rows.length} students`}</small><label className="team-roster-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={ar ? 'ابحث باسم الطالب أو الـ login' : 'Search name or login'} aria-label={ar ? 'ابحث عن طالب' : 'Search students'} />{query && <button type="button" onClick={() => setQuery('')} aria-label={ar ? 'مسح البحث' : 'Clear search'}>×</button>}</label></div></header>
-      <div className="team-assignment-filters" role="tablist" aria-label={ar ? 'تصفية الطلاب' : 'Filter students'}>
-        {([['all', ar ? 'الكل' : 'All', rows.length], ['unassigned', ar ? 'بحاجة لمنتور' : 'Needs mentor', unassignedCount], ['assigned', ar ? 'تم إسنادهم' : 'Assigned', assignedCount]] as const).map(([key, label, count]) => <button type="button" role="tab" aria-selected={filter === key} className={filter === key ? 'active' : ''} key={key} onClick={() => setFilter(key)}>{label}<b>{count}</b></button>)}
+      <div ref={filterTabsRef} className="team-assignment-filters" role="tablist" aria-label={ar ? 'تصفية الطلاب' : 'Filter students'} onKeyDown={handleFilterTabKey}>
+        {filterOptions.map(([key, label, count]) => <button type="button" role="tab" aria-selected={filter === key} tabIndex={filter === key ? 0 : -1} className={filter === key ? 'active' : ''} key={key} onClick={() => setFilter(key)}>{label}<b>{count}</b></button>)}
       </div>
       <div className="team-assignment-head"><b>{ar ? 'الطالب' : 'Student'}</b><b>{ar ? 'الحالة' : 'Status'}</b><b>{ar ? 'المنتور' : 'Mentor'}</b></div>
       <div className="team-assignment-list">{visibleRows.map(student => { const current = assignedTo(student.login); return <article className="team-assignment-row" key={student.studentId}><div className="team-assignment-student"><b>{student.displayName || student.login}</b><small>@{student.login}</small></div><span className={`team-assignment-status ${current ? 'assigned' : 'unassigned'}`}><i />{current ? (ar ? 'تم الإسناد' : 'Assigned') : (ar ? 'مطلوب إسناد' : 'Needs mentor')}</span><div className="team-assignment-control"><MentorPicker mentors={mentors} rows={rows} current={current} student={student} lang={lang} assignedTo={assignedTo} onAssign={onAssign} /></div></article>;})}{rows.length > 0 && visibleRows.length === 0 && <div className="team-roster-empty"><b>{ar ? 'ملقيناش طالب بالاسم ده' : 'No students match these filters'}</b><span>{ar ? 'غيّر الفلتر أو ابحث باسم آخر.' : 'Change the filter or try another name.'}</span></div>}{!rows.length && <div className="empty-state"><b>{ar ? 'لا توجد بيانات طلاب' : 'No student records yet'}</b></div>}</div>

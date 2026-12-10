@@ -10,6 +10,7 @@ import {
 } from "../../studentAccountLink.js";
 import { dateText, initials, statusNames } from "../config";
 import type { Intervention, Language } from "../config";
+import { ModalDialog } from "./common";
 import { CohortLevelHistogram } from "./CohortLevelHistogram";
 
 function RowAvatar({ student }: { student: StudentPaceRow }) {
@@ -565,24 +566,32 @@ function StudentProjectPage({
           </p>
         )}
         <ul className="pulse-team-list">
-          {groups.map((group) => (
-            <li key={group.id}>
-              <button type="button" onClick={() => setOpenId(group.id)}>
-                <span>
-                  <b>{group.name}</b>
-                  <small>
-                    {group.members.length} {ar ? "أعضاء" : "members"}
-                    {group.members.some((member) => member.studentId === student.studentId)
-                      ? ar
-                        ? " · فريقك"
-                        : " · your group"
-                      : ""}
-                  </small>
-                </span>
-                <StatusPill status={group.status} />
-              </button>
-            </li>
-          ))}
+          {groups.map((group) => {
+            const isOpen = openId === group.id;
+            return (
+              <li key={group.id}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  className={isOpen ? "active" : undefined}
+                  onClick={() => setOpenId(isOpen ? null : group.id)}
+                >
+                  <span>
+                    <b>{group.name}</b>
+                    <small>
+                      {group.members.length} {ar ? "أعضاء" : "members"}
+                      {group.members.some((member) => member.studentId === student.studentId)
+                        ? ar
+                          ? " · فريقك"
+                          : " · your group"
+                        : ""}
+                    </small>
+                  </span>
+                  <StatusPill status={group.status} />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
       {open && (
@@ -694,15 +703,21 @@ function StudentPathPage({ student, lang }: { student: StudentPaceRow; lang: Lan
                     ) : null}
                   </dl>
                   {state === "now" ? (
-                    <div
-                      className="pulse-timeline-meter"
-                      role="img"
-                      aria-label={ar ? "مستواك بين الحد الأدنى والمتوقع" : "Your level between minimum and expected"}
-                    >
-                      <i className="fill" style={{ width: `${fill}%` }} />
-                      <i className="mark min" style={{ left: `${minMark}%` }} />
-                      <i className="mark exp" style={{ left: `${expectedMark}%` }} />
-                    </div>
+                    <>
+                      <div
+                        className="pulse-timeline-meter"
+                        role="img"
+                        aria-label={ar ? "مستواك بين الحد الأدنى والمتوقع" : "Your level between minimum and expected"}
+                      >
+                        <i className="fill" style={{ width: `${fill}%` }} />
+                        <i className="mark min" style={{ left: `${minMark}%` }} />
+                        <i className="mark exp" style={{ left: `${expectedMark}%` }} />
+                      </div>
+                      <div className="pulse-track-caption">
+                        <span>{ar ? "حد أدنى" : "min"} {step.min} · {ar ? "متوقع" : "exp"} {step.expected}</span>
+                        <span>{ar ? "مستواك" : "your level"} {student.actualLevel}</span>
+                      </div>
+                    </>
                   ) : null}
                 </article>
               </li>
@@ -787,94 +802,87 @@ export function PersonPanel({
   const linked = findLinkedStudentAccount(student, accounts);
   const email = linked?.email || student.email || "";
   return (
-    <div
-      className="detail-backdrop student-detail-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <ModalDialog
+      open
+      onClose={onClose}
+      labelledBy="student-detail-title"
+      className="detail-panel pulse-person-panel"
     >
-      <section
-        className="detail-panel pulse-person-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="student-detail-title"
-      >
-        <header className="detail-header">
+      <header className="detail-header">
+        <div>
+          <RowAvatar student={student} />
           <div>
-            <RowAvatar student={student} />
-            <div>
-              <h2 id="student-detail-title">{student.displayName || student.login}</h2>
-              <small>@{student.login}</small>
-            </div>
+            <h1 id="student-detail-title">{student.displayName || student.login}</h1>
+            <small>@{student.login}</small>
           </div>
-          <button className="detail-close" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}>
-            ×
-          </button>
-        </header>
-        <div className="pulse-person-grid">
-          <section>
-            <h3>{ar ? "بيانات شخصية" : "Personal"}</h3>
-            <dl>
-              <div>
-                <dt>{ar ? "البريد" : "Email"}</dt>
-                <dd>{email || "—"}</dd>
-              </div>
-              <div>
-                <dt>{ar ? "العمر" : "Age"}</dt>
-                <dd>{student.age ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>{ar ? "الهاتف" : "Phone"}</dt>
-                <dd>{student.phone || "—"}</dd>
-              </div>
-              <div>
-                <dt>{ar ? "المنتور" : "Mentor"}</dt>
-                <dd>{student.mentorName || "—"}</dd>
-              </div>
-            </dl>
-          </section>
-          <section>
-            <h3>{ar ? "التقدم" : "Pace"}</h3>
-            <span className={`status-badge ${student.paceStatus.toLowerCase()}`}>
-              <i />
-              {statusNames[lang][student.paceStatus]}
-            </span>
-            <LevelTrack student={student} lang={lang} />
-            <dl>
-              <div>
-                <dt>{ar ? "المستوى" : "Level"}</dt>
-                <dd>{student.actualLevel}</dd>
-              </div>
-              <div>
-                <dt>{ar ? "حد أدنى / متوقع" : "Minimum / expected"}</dt>
-                <dd>
-                  {student.minimumLevel ?? "—"} / {student.expectedLevel ?? "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>{ar ? "شهر المنهج" : "Curriculum month"}</dt>
-                <dd>{student.curriculumMonth || "—"}</dd>
-              </div>
-              <div>
-                <dt>{ar ? "أيام نشطة" : "Active days"}</dt>
-                <dd>{student.activeAcademicDays}</dd>
-              </div>
-            </dl>
-          </section>
         </div>
-        {canTakeAction && onTakeAction && (
-          <div className="student-detail-actions">
-            <button
-              className="primary-button student-action-button"
-              type="button"
-              onClick={() => onTakeAction(student)}
-            >
-              {ar ? "إضافة متابعة" : "Add follow-up"}
-            </button>
-          </div>
-        )}
-      </section>
-    </div>
+        <button type="button" className="detail-close" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}>
+          ×
+        </button>
+      </header>
+      <div className="pulse-person-grid">
+        <section>
+          <h2>{ar ? "بيانات شخصية" : "Personal"}</h2>
+          <dl>
+            <div>
+              <dt>{ar ? "البريد" : "Email"}</dt>
+              <dd>{email || "—"}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "العمر" : "Age"}</dt>
+              <dd>{student.age ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "الهاتف" : "Phone"}</dt>
+              <dd>{student.phone || "—"}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "المنتور" : "Mentor"}</dt>
+              <dd>{student.mentorName || "—"}</dd>
+            </div>
+          </dl>
+        </section>
+        <section>
+          <h2>{ar ? "التقدم" : "Pace"}</h2>
+          <span className={`status-badge ${student.paceStatus.toLowerCase()}`}>
+            <i />
+            {statusNames[lang][student.paceStatus]}
+          </span>
+          <LevelTrack student={student} lang={lang} />
+          <dl>
+            <div>
+              <dt>{ar ? "المستوى" : "Level"}</dt>
+              <dd>{student.actualLevel}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "حد أدنى / متوقع" : "Minimum / expected"}</dt>
+              <dd>
+                {student.minimumLevel ?? "—"} / {student.expectedLevel ?? "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "شهر المنهج" : "Curriculum month"}</dt>
+              <dd>{student.curriculumMonth || "—"}</dd>
+            </div>
+            <div>
+              <dt>{ar ? "أيام نشطة" : "Active days"}</dt>
+              <dd>{student.activeAcademicDays}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+      {canTakeAction && onTakeAction && (
+        <div className="student-detail-actions">
+          <button
+            className="primary-button student-action-button"
+            type="button"
+            onClick={() => onTakeAction(student)}
+          >
+            {ar ? "إضافة متابعة" : "Add follow-up"}
+          </button>
+        </div>
+      )}
+    </ModalDialog>
   );
 }
 
@@ -944,9 +952,13 @@ export function MentorHome({
                     <span>
                       <b>{row.displayName || row.login}</b>
                       <small>
-                        {statusNames[lang][row.paceStatus]} · {ar ? "المستوى" : "level"} {row.actualLevel}
-                        {row.minimumLevel !== null ? `, ${ar ? "حد أدنى" : "minimum"} ${row.minimumLevel}` : ""}
+                        {ar ? "المستوى" : "Level"} {row.actualLevel}
+                        {row.minimumLevel !== null ? ` · ${ar ? "حد أدنى" : "min"} ${row.minimumLevel}` : ""}
                       </small>
+                    </span>
+                    <span className={`status-badge ${row.paceStatus.toLowerCase()}`}>
+                      <i />
+                      {statusNames[lang][row.paceStatus]}
                     </span>
                   </button>
                 </li>
@@ -1045,9 +1057,25 @@ export function PaceRulesPage({
 }) {
   const ar = lang === "ar";
   return (
-    <section className="pulse-card pulse-card-wide">
-      <h3>{ar ? "قواعد التقدم" : "Pace rules"}</h3>
-      <dl className="pulse-meta-list">
+    <section className="pulse-card pulse-card-wide pulse-rules-card">
+      <header className="pulse-rules-head">
+        <div>
+          <span className="eyebrow">{ar ? "حوكمة التقدم" : "PACE GOVERNANCE"}</span>
+          <h3>{ar ? "قواعد التقدم" : "Pace rules"}</h3>
+          <p className="pulse-muted">
+            {ar
+              ? "إصدار القواعد المرجعي المستخدم لتقييم المسار والمستوى المتوقع."
+              : "Active curriculum rule version used by the server to classify student pace."}
+          </p>
+        </div>
+        {rule ? (
+          <span className={`status-badge ${rule.approved ? "green" : "yellow"}`}>
+            <i />
+            {rule.approved ? (ar ? "معتمد" : "Approved") : (ar ? "قيد المراجعة" : "Unapproved")}
+          </span>
+        ) : null}
+      </header>
+      <dl className="pulse-meta-list pulse-rules-grid">
         <div>
           <dt>{ar ? "الإصدار" : "Version"}</dt>
           <dd>{rule?.version || "—"}</dd>
@@ -1089,14 +1117,23 @@ export function CohortShapePage({
     <div className="pulse-page">
       <section className="pulse-cohort">
       <CohortLevelHistogram rows={rows} accounts={accounts} mentors={mentors} lang={lang} />
-      <section className="pulse-card">
-        <h3>{ar ? "الطلاب حسب شهر المنهج" : "Students by curriculum month"}</h3>
+      <section className="pulse-card pulse-month-card">
+        <header className="pulse-month-head">
+          <div>
+            <span className="eyebrow">{ar ? "توزيع المنهج" : "CURRICULUM SPREAD"}</span>
+            <h3>{ar ? "الطلاب حسب شهر المنهج" : "Students by curriculum month"}</h3>
+          </div>
+          <span className="cohort-histogram-total">
+            {months.length} {ar ? "مجموعات" : months.length === 1 ? "month" : "months"}
+          </span>
+        </header>
         <div className="pulse-month-bars">
           {months.map(([month, count]) => (
             <div key={month}>
-              <span style={{ height: `${(count / max) * 120}px` }} />
+              <b>{count}</b>
+              <span style={{ height: `${Math.max(6, (count / max) * 120)}px` }} />
               <small>
-                M{month} · {count}
+                {month > 0 ? `M${month}` : "—"}
               </small>
             </div>
           ))}

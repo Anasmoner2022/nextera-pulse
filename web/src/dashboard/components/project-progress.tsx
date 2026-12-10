@@ -83,7 +83,7 @@ function studentMatchesQuery(
     .includes(query);
 }
 
-function studentInitials(student: { displayName?: string; login: string }) {
+function studentInitials(student: { displayName?: string | null; login: string }) {
   return (student.displayName || student.login)
     .split(/\s+/)
     .slice(0, 2)

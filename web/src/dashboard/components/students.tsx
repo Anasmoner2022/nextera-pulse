@@ -7,6 +7,7 @@ import { findLinkedStudentAccount } from "../../studentAccountLink.js";
 import { dateText, initials, statusNames, statuses } from "../config";
 import type { Language } from "../config";
 import type { Intervention } from "../config";
+import { ModalDialog } from "./common";
 import { CohortLevelHistogram } from "./CohortLevelHistogram";
 
 // Prefer the linked account photo and fall back to initials for unlinked records.
@@ -258,156 +259,151 @@ export function StudentDetails({
         }).format(parsed);
   };
   return (
-    <div
-      className="detail-backdrop student-detail-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <ModalDialog
+      open
+      onClose={onClose}
+      labelledBy="student-detail-title"
+      className="detail-panel student-detail-panel"
     >
-      <section
-        className="detail-panel student-detail-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="student-detail-title"
-      >
-        <header className="detail-header">
+      <header className="detail-header">
+        <div>
+          <StudentAvatar student={s} accounts={accounts} />
           <div>
-            <StudentAvatar student={s} accounts={accounts} />
-            <div>
-              <button
-                className="student-detail-name-link"
-                id="student-detail-title"
-                onClick={() => onViewProfile(s)}
-                title={ar ? "فتح حساب الطالب" : "Open student account"}
-              >
-                {s.displayName || s.login}
-                <span aria-hidden="true">{ar ? "←" : "→"}</span>
-              </button>
-              <small>@{s.login}</small>
-            </div>
-          </div>
-          <button
-            className="detail-close"
-            onClick={onClose}
-            aria-label={ar ? "إغلاق" : "Close"}
-          >
-            ×
-          </button>
-        </header>
-        <div className="detail-body">
-          <div className="student-detail-status">
-            <span className={`status-badge ${s.paceStatus.toLowerCase()}`}>
-              <i />
-              {statusNames[lang][s.paceStatus]}
-            </span>
-            <p className="detail-cohort">
-              {ar ? "المجموعة" : "Cohort"} · 01 Coding - Second Cohort
-            </p>
-          </div>
-          <StudentContactDetails student={s} accounts={accounts} lang={lang} />
-          <div className="detail-grid">
-            {fields.map(([label, value]) => (
-              <div className="detail-field" key={label}>
-                <small>{label}</small>
-                <b>{value}</b>
-              </div>
-            ))}
-          </div>
-          <div className="reason-box">
-            <b>{ar ? "ملاحظات الحالة" : "Status notes"}</b>
-            {s.healthReasonCodes.length ? (
-              s.healthReasonCodes.map((code) => (
-                <span key={code}>{reasons[code] ?? code}</span>
-              ))
-            ) : (
-              <span>
-                {ar ? "لا توجد ملاحظات إضافية" : "No additional notes"}
-              </span>
-            )}
-          </div>
-          <section
-            className="student-intervention-history"
-            aria-labelledby="student-intervention-title"
-          >
-            <header>
-              <div>
-                <span className="eyebrow">
-                  {ar ? "سجل المتابعة" : "FOLLOW-UP HISTORY"}
-                </span>
-                <h3 id="student-intervention-title">
-                  {ar ? "التعليقات والتدخلات" : "Comments and interventions"}
-                </h3>
-              </div>
-              <span className="student-intervention-count">
-                {studentInterventions.length}
-              </span>
-            </header>
-            {studentInterventions.length ? (
-              <div className="student-intervention-list">
-                {studentInterventions.map((item) => (
-                  <article className="student-intervention-note" key={item.id}>
-                    <span className="student-intervention-marker">↗</span>
-                    <div className="student-intervention-copy">
-                      <p>{item.note}</p>
-                      <small>
-                        <b>
-                          {item.authorName ||
-                            (ar ? "عضو الفريق" : "Team member")}
-                        </b>
-                        <span
-                          className={
-                            item.authorName?.trim().toLowerCase() ===
-                            roleName(item.authorRole).toLowerCase()
-                              ? "student-intervention-role-redundant"
-                              : undefined
-                          }
-                        >
-                          {roleName(item.authorRole)}
-                        </span>
-                        <time dateTime={item.createdAt}>
-                          {timestamp(item.createdAt)}
-                        </time>
-                        {item.performedByName && (
-                          <span className="intervention-operator">
-                            {ar
-                              ? `نفّذها ${item.performedByName}`
-                              : `Performed by ${item.performedByName}`}
-                          </span>
-                        )}
-                      </small>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <p className="student-intervention-empty">
-                {ar
-                  ? "لا توجد تعليقات أو تدخلات مسجلة لهذا الطالب حتى الآن."
-                  : "No comments or interventions have been recorded for this student yet."}
-              </p>
-            )}
-          </section>
-          <div className="student-detail-footer">
-            <p className="detail-footnote">
-              {ar
-                ? "حالة التقدم والمقاييس محسوبة من مصدر البيانات التجريبي."
-                : "Pace status and metrics are provided by the demo data source."}
-            </p>
-            <div className="student-detail-actions">
-              {canTakeAction && (
-                <button
-                  className="primary-button student-action-button"
-                  onClick={() => onTakeAction(s)}
-                >
-                  {ar ? "اتخذ إجراء مع الطالب" : "Take action with student"}{" "}
-                  <span>{ar ? "←" : "→"}</span>
-                </button>
-              )}
-            </div>
+            <button
+              className="student-detail-name-link"
+              id="student-detail-title"
+              onClick={() => onViewProfile(s)}
+              title={ar ? "فتح حساب الطالب" : "Open student account"}
+            >
+              {s.displayName || s.login}
+              <span aria-hidden="true">{ar ? "←" : "→"}</span>
+            </button>
+            <small>@{s.login}</small>
           </div>
         </div>
-      </section>
-    </div>
+        <button
+          type="button"
+          className="detail-close"
+          onClick={onClose}
+          aria-label={ar ? "إغلاق" : "Close"}
+        >
+          ×
+        </button>
+      </header>
+      <div className="detail-body">
+        <div className="student-detail-status">
+          <span className={`status-badge ${s.paceStatus.toLowerCase()}`}>
+            <i />
+            {statusNames[lang][s.paceStatus]}
+          </span>
+          <p className="detail-cohort">
+            {ar ? "المجموعة" : "Cohort"} · 01 Coding - Second Cohort
+          </p>
+        </div>
+        <StudentContactDetails student={s} accounts={accounts} lang={lang} />
+        <div className="detail-grid">
+          {fields.map(([label, value]) => (
+            <div className="detail-field" key={label}>
+              <small>{label}</small>
+              <b>{value}</b>
+            </div>
+          ))}
+        </div>
+        <div className="reason-box">
+          <b>{ar ? "ملاحظات الحالة" : "Status notes"}</b>
+          {s.healthReasonCodes.length ? (
+            s.healthReasonCodes.map((code) => (
+              <span key={code}>{reasons[code] ?? code}</span>
+            ))
+          ) : (
+            <span>
+              {ar ? "لا توجد ملاحظات إضافية" : "No additional notes"}
+            </span>
+          )}
+        </div>
+        <section
+          className="student-intervention-history"
+          aria-labelledby="student-intervention-title"
+        >
+          <header>
+            <div>
+              <span className="eyebrow">
+                {ar ? "سجل المتابعة" : "FOLLOW-UP HISTORY"}
+              </span>
+              <h3 id="student-intervention-title">
+                {ar ? "التعليقات والتدخلات" : "Comments and interventions"}
+              </h3>
+            </div>
+            <span className="student-intervention-count">
+              {studentInterventions.length}
+            </span>
+          </header>
+          {studentInterventions.length ? (
+            <div className="student-intervention-list">
+              {studentInterventions.map((item) => (
+                <article className="student-intervention-note" key={item.id}>
+                  <span className="student-intervention-marker">↗</span>
+                  <div className="student-intervention-copy">
+                    <p>{item.note}</p>
+                    <small>
+                      <b>
+                        {item.authorName ||
+                          (ar ? "عضو الفريق" : "Team member")}
+                      </b>
+                      <span
+                        className={
+                          item.authorName?.trim().toLowerCase() ===
+                          roleName(item.authorRole).toLowerCase()
+                            ? "student-intervention-role-redundant"
+                            : undefined
+                        }
+                      >
+                        {roleName(item.authorRole)}
+                      </span>
+                      <time dateTime={item.createdAt}>
+                        {timestamp(item.createdAt)}
+                      </time>
+                      {item.performedByName && (
+                        <span className="intervention-operator">
+                          {ar
+                            ? `نفّذها ${item.performedByName}`
+                            : `Performed by ${item.performedByName}`}
+                        </span>
+                      )}
+                    </small>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="student-intervention-empty">
+              {ar
+                ? "لا توجد تعليقات أو تدخلات مسجلة لهذا الطالب حتى الآن."
+                : "No comments or interventions have been recorded for this student yet."}
+            </p>
+          )}
+        </section>
+        <div className="student-detail-footer">
+          <p className="detail-footnote">
+            {ar
+              ? "حالة التقدم والمقاييس محسوبة من مصدر البيانات التجريبي."
+              : "Pace status and metrics are provided by the demo data source."}
+          </p>
+          <div className="student-detail-actions">
+            {canTakeAction && (
+              <button
+                type="button"
+                className="primary-button student-action-button"
+                onClick={() => onTakeAction(s)}
+              >
+                {ar ? "اتخذ إجراء مع الطالب" : "Take action with student"}{" "}
+                <span>{ar ? "←" : "→"}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </ModalDialog>
   );
 }
 
@@ -565,104 +561,99 @@ export function StudentForm({
     });
   };
   return (
-    <div
-      className="detail-backdrop student-form-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <ModalDialog
+      open
+      onClose={onClose}
+      labelledBy="student-edit-title"
+      className="student-form-card"
     >
-      <section
-        className="student-form-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="student-edit-title"
+      <button
+        type="button"
+        className="detail-close"
+        onClick={onClose}
+        aria-label={ar ? "إغلاق" : "Close"}
       >
-        <button
-          className="detail-close"
-          onClick={onClose}
-          aria-label={ar ? "إغلاق" : "Close"}
-        >
-          ×
-        </button>
-        <span className="eyebrow">
-          {ar ? "إدارة المجموعة" : "COHORT MANAGEMENT"}
-        </span>
-        <h2 id="student-edit-title">
-          {ar ? "تعديل بيانات الطالب" : "Edit student"}
-        </h2>
-        <p>
+        ×
+      </button>
+      <span className="eyebrow">
+        {ar ? "إدارة المجموعة" : "COHORT MANAGEMENT"}
+      </span>
+      <h1 id="student-edit-title">
+        {ar ? "تعديل بيانات الطالب" : "Edit student"}
+      </h1>
+      <p>
+        {ar
+          ? "حدّث بيانات الطالب الأساسية."
+          : "Update the student’s basic information."}
+      </p>
+      <form className="admin-form student-edit-form" onSubmit={submit}>
+        <label>
+          {ar ? "اسم الطالب" : "Student name"}
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+            required
+          />
+        </label>
+        <label>
+          {ar ? "اسم الدخول" : "Login"}
+          <input
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            placeholder="student.name"
+            required
+          />
+        </label>
+        <div className="form-two">
+          <label>
+            {ar ? "المستوى الحالي (تجريبي)" : "Current level (demo)"}
+            <input
+              type="number"
+              min="0"
+              value={level}
+              onChange={(e) => setLevel(Number(e.target.value))}
+              required
+            />
+          </label>
+          <label>
+            {ar ? "حالة تجريبية" : "Demo status"}
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as PaceStatus)}
+            >
+              {statuses.map((value) => (
+                <option key={value} value={value}>
+                  {statusNames[lang][value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label>
+          {ar ? "تاريخ الانضمام" : "Enrollment date"}
+          <input
+            type="date"
+            value={enrolledAt}
+            onChange={(e) => setEnrolledAt(e.target.value)}
+            required
+          />
+        </label>
+        <div className="form-warning">
           {ar
-            ? "حدّث بيانات الطالب الأساسية."
-            : "Update the student’s basic information."}
-        </p>
-        <form className="admin-form student-edit-form" onSubmit={submit}>
-          <label>
-            {ar ? "اسم الطالب" : "Student name"}
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </label>
-          <label>
-            {ar ? "اسم الدخول" : "Login"}
-            <input
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              placeholder="student.name"
-              required
-            />
-          </label>
-          <div className="form-two">
-            <label>
-              {ar ? "المستوى الحالي (تجريبي)" : "Current level (demo)"}
-              <input
-                type="number"
-                min="0"
-                value={level}
-                onChange={(e) => setLevel(Number(e.target.value))}
-                required
-              />
-            </label>
-            <label>
-              {ar ? "حالة تجريبية" : "Demo status"}
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as PaceStatus)}
-              >
-                {statuses.map((value) => (
-                  <option key={value} value={value}>
-                    {statusNames[lang][value]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label>
-            {ar ? "تاريخ الانضمام" : "Enrollment date"}
-            <input
-              type="date"
-              value={enrolledAt}
-              onChange={(e) => setEnrolledAt(e.target.value)}
-              required
-            />
-          </label>
-          <div className="form-warning">
-            {ar
-              ? "المستوى وحالة التقدم تجريبيان حاليًا؛ البيانات الرسمية ستأتي من الـAPI."
-              : "Level and pace status are demo values for now. Official data will come from the API."}
-          </div>
-          <div className="form-actions">
-            <button className="setting-action" type="button" onClick={onClose}>
-              {ar ? "إلغاء" : "Cancel"}
-            </button>
-            <button className="primary-button" type="submit">
-              {ar ? "حفظ التعديلات" : "Save changes"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+            ? "المستوى وحالة التقدم تجريبيان حاليًا؛ البيانات الرسمية ستأتي من الـAPI."
+            : "Level and pace status are demo values for now. Official data will come from the API."}
+        </div>
+        <div className="form-actions">
+          <button className="setting-action" type="button" onClick={onClose}>
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+          <button className="primary-button" type="submit">
+            {ar ? "حفظ التعديلات" : "Save changes"}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }
 

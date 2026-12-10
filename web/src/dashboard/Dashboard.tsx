@@ -267,6 +267,10 @@ export function Dashboard({
   useEffect(() => {
     localStorage.setItem("pulse-theme", theme);
     document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    document
+      .querySelector('meta[name="color-scheme"]')
+      ?.setAttribute("content", theme);
   }, [theme]);
   useEffect(() => {
     if (!usingLiveApi)
@@ -463,15 +467,22 @@ export function Dashboard({
     const assignedStudentLogins = rows
       .filter((student) => student.mentorId === member.studentId)
       .map((student) => student.login);
+    const id = `01edu-${member.pulseRole}-${member.studentId}`;
+    const assigned = assignedStudentLogins.length;
+    const savedCapacity = accounts.find((account) => account.id === id)
+      ?.capacityLimit;
     return {
-      id: `01edu-${member.pulseRole}-${member.studentId}`,
+      id,
       name: member.displayName || member.login,
       email: member.email,
       role: member.pulseRole,
       permissions: defaultPermissions[member.pulseRole],
       studentLogin: member.login,
       assignedStudentLogins,
-      capacityLimit: Math.max(20, assignedStudentLogins.length),
+      capacityLimit: Math.max(
+        assigned,
+        savedCapacity ?? Math.max(20, assigned),
+      ),
     };
   };
   const liveManagers = (staff?.managers ?? []).map(toStaffAccount);
@@ -1100,14 +1111,14 @@ export function Dashboard({
     return true;
   };
   const updateMentor = (mentor: PulseAccount) => {
-    if (apiReadOnly) {
-      explainReadOnlyApi();
-      return;
-    }
-    setAccounts((current) => [
-      ...current.filter((item) => item.id !== mentor.id),
-      mentor,
-    ]);
+    setAccounts((current) => {
+      const existing = current.find((item) => item.id === mentor.id);
+      const next: PulseAccount = {
+        ...(existing ?? mentor),
+        capacityLimit: mentor.capacityLimit,
+      };
+      return [...current.filter((item) => item.id !== mentor.id), next];
+    });
   };
   const assignStudent = async (
     mentorId: string,
@@ -2092,7 +2103,7 @@ export function Dashboard({
                     <p>{t.loading}</p>
                   </div>
                 ) : (
-                  <div className="table-scroll">
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label={t.students}>
                     <table>
                       <thead>
                         <tr>
@@ -2436,8 +2447,8 @@ export function Dashboard({
               <>
                 {apiReadOnly && (
                   <p className="api-readonly-note" role="status">
-                    Read-only API connection: mentor assignments require backend
-                    write endpoints.
+                    Mentor assignments save to the API. Capacity is stored in
+                    this browser until a backend endpoint exists.
                   </p>
                 )}
                 <TeamManagement

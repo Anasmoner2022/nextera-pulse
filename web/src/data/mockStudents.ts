@@ -20,9 +20,7 @@ const demoContacts: Record<string, Pick<StudentPaceRow, 'email' | 'age' | 'phone
 const firstCohort = { cohortId: 1, cohortName: '01 Coding - First Cohort' };
 const secondCohort = { cohortId: 4, cohortName: '01 Coding - Second Cohort' };
 
-export const mockStudents: StudentsResponse = {
-  cohortName: '01 Coding - Second Cohort · 01 Coding - First Cohort', eventId: 97, snapshotDate: '2026-10-06',
-  students: ([
+const baseMockStudents: StudentPaceRow[] = [
     { studentId: 9701, login: 'nour.ahmed', displayName: 'Nour Ahmed', enrolledAt: '2026-06-01', activeAcademicDays: 82, curriculumMonth: 4, curriculumRound: 2, actualLevel: 8, minimumLevel: 7, expectedLevel: 8, checkpointTarget: 8, gapToMinimum: 1, gapToExpected: 0, paceStatus: 'GREEN', sourceStatus: 'active', healthReasonCodes: [] },
     { studentId: 9702, login: 'omar.samir', displayName: 'Omar Samir', enrolledAt: '2026-06-03', activeAcademicDays: 80, curriculumMonth: 4, curriculumRound: 1, actualLevel: 6, minimumLevel: 7, expectedLevel: 8, checkpointTarget: 8, gapToMinimum: -1, gapToExpected: -2, paceStatus: 'YELLOW', sourceStatus: 'away', healthReasonCodes: ['BELOW_EXPECTED_LEVEL'] },
     { studentId: 9703, login: 'malak.hassan', displayName: 'Malak Hassan', enrolledAt: '2026-06-05', activeAcademicDays: 79, curriculumMonth: 4, curriculumRound: 3, actualLevel: 4, minimumLevel: 7, expectedLevel: 8, checkpointTarget: 8, gapToMinimum: -3, gapToExpected: -4, paceStatus: 'RED', sourceStatus: 'temporary-notice', healthReasonCodes: ['BELOW_MINIMUM_LEVEL'] },
@@ -36,7 +34,11 @@ export const mockStudents: StudentsResponse = {
     { studentId: 9711, login: 'laila.wael', displayName: 'Laila Wael', enrolledAt: '2026-07-04', activeAcademicDays: 52, curriculumMonth: 3, curriculumRound: 1, actualLevel: 6, minimumLevel: 6, expectedLevel: 7, checkpointTarget: 7, gapToMinimum: 0, gapToExpected: -1, paceStatus: 'YELLOW', sourceStatus: 'active', healthReasonCodes: ['BELOW_EXPECTED_LEVEL'], xp: 260, ...firstCohort },
     { studentId: 9712, login: 'zain.mohamed', displayName: 'Zain Mohamed', enrolledAt: '2026-07-09', activeAcademicDays: 47, curriculumMonth: 2, curriculumRound: 2, actualLevel: 4, minimumLevel: 4, expectedLevel: 5, checkpointTarget: 5, gapToMinimum: 0, gapToExpected: -1, paceStatus: 'GREEN', sourceStatus: 'active', healthReasonCodes: [], xp: 510, ...firstCohort },
     { studentId: 9713, login: 'mariam.fathy', displayName: 'Mariam Fathy', enrolledAt: '2026-07-12', activeAcademicDays: 44, curriculumMonth: 2, curriculumRound: 1, actualLevel: 3, minimumLevel: 4, expectedLevel: 5, checkpointTarget: 5, gapToMinimum: -1, gapToExpected: -2, paceStatus: 'PAUSED', sourceStatus: 'ban', healthReasonCodes: ['CURRENTLY_PAUSED'], xp: 40, ...firstCohort },
-  ] satisfies StudentPaceRow[]).map(student => ({
+];
+
+export const mockStudents: StudentsResponse = {
+  cohortName: '01 Coding - Second Cohort · 01 Coding - First Cohort', eventId: 97, snapshotDate: '2026-10-06',
+  students: baseMockStudents.map(student => ({
     ...secondCohort,
     xp: ({
       'nour.ahmed': 420, 'omar.samir': 180, 'malak.hassan': 60, 'youssef.ali': 15,

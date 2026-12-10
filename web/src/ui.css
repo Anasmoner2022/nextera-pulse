@@ -1,28 +1,83 @@
-/* Dashboard visual system. Loaded last so it wins over styles/motion. */
+/* Dashboard visual system. Loaded last so it overrides legacy shell/motion rules. */
 
 :root {
-  --header-h: 56px;
+  color-scheme: light dark;
+  --header-h: 58px;
   --bottom-nav-h: 64px;
-  --rail: 232px;
-  --page-pad: 40px;
-  --section-gap: 36px;
-  --type-display: 2.5rem;
-  --type-title: 1.25rem;
+  --rail: 236px;
+  --page-pad: 36px;
+  --section-gap: 32px;
+
+  --type-display: clamp(1.65rem, 2.5vw, 2.15rem);
+  --type-title: 1.15rem;
   --type-body: 0.9375rem;
   --type-meta: 0.75rem;
-  --type-kpi: 2.5rem;
+  --type-kpi: 2.15rem;
+
+  --bg: #f6f9f9;
+  --surface: #ffffff;
+  --sidebar: #ffffff;
+  --soft: #eff4f4;
+  --line: #dde6e6;
+  --text: #132226;
+  --muted: #526366;
+
+  --mint: #20b49d;
+  --accent: #20b49d;
+  --accent-strong: #0f7668;
+  --accent-ink: #0f7668;
+  --accent-soft: color-mix(in srgb, #20b49d 12%, var(--surface));
+
+  --warn-ink: #9a6412;
+  --danger-ink: #b84237;
+  --info-ink: #27688a;
+
+  --scrollbar-thumb: #b4c3c4;
+  --scrollbar-track: transparent;
+  accent-color: var(--mint);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1719;
+  --surface: #162124;
+  --sidebar: #131c1f;
+  --soft: #1d2b2e;
+  --line: #27373a;
+  --text: #e8f0ef;
+  --muted: #98a9a7;
+
+  --mint: #38c9b4;
+  --accent: #38c9b4;
+  --accent-strong: #64dcc9;
+  --accent-ink: #64dcc9;
+  --accent-soft: color-mix(in srgb, #38c9b4 14%, var(--surface));
+
+  --warn-ink: #e8be66;
+  --danger-ink: #eb8e84;
+  --info-ink: #7ec2e3;
+
+  --scrollbar-thumb: #3c5054;
+  --scrollbar-track: transparent;
 }
 
 @media (max-width: 760px) {
   :root {
-    --header-h: 52px;
-    --page-pad: 20px;
-    --section-gap: 28px;
-    --type-display: 1.75rem;
-    --type-title: 1.125rem;
+    --header-h: 54px;
+    --page-pad: 18px;
+    --section-gap: 24px;
+    --type-display: 1.5rem;
+    --type-title: 1.0625rem;
     --type-body: 0.875rem;
     --type-meta: 0.6875rem;
-    --type-kpi: 1.875rem;
+    --type-kpi: 1.75rem;
   }
 }
 
@@ -32,12 +87,12 @@ body,
   min-height: 100%;
   min-height: 100dvh;
   background: var(--bg);
+  color: var(--text);
 }
 
-html[data-theme="dark"],
-html[data-theme="dark"] body,
-html[data-theme="dark"] #root {
-  background: var(--bg);
+.app-shell :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
 }
 
 .app-shell,
@@ -47,9 +102,7 @@ html[data-theme="dark"] #root {
 .app-shell .manager-overview,
 .app-shell .manager-dashboard-sections,
 .app-shell .mentor-dashboard-sections,
-.app-shell .overview-grid,
-.app-shell .stats-grid,
-.app-shell .manager-summary-grid {
+.app-shell .mentor-workspace-view {
   min-width: 0;
   max-width: 100%;
 }
@@ -65,75 +118,100 @@ html[data-theme="dark"] #root {
   display: none !important;
 }
 
+/* ==========================================================================
+   Sidebar & Navigation Rail
+   ========================================================================== */
+
 .app-shell .sidebar {
   width: var(--rail);
-  padding: 22px 18px 16px;
-  background: var(--bg);
+  padding: 20px 16px 16px;
+  background: var(--sidebar);
   border-inline-end: 1px solid var(--line);
   box-shadow: none;
 }
 
+.app-shell .sidebar-head {
+  margin-bottom: 22px;
+}
+
 .app-shell .brand {
   gap: 10px;
-  padding: 0 4px 28px;
+  padding: 0 4px;
   background: transparent;
   border: 0;
 }
 
+.app-shell .brand-logo {
+  width: 96px;
+  height: 36px;
+}
+
 .app-shell .brand-copy b {
   font: 800 13px/1 Manrope, Cairo, sans-serif;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
+  color: var(--text);
 }
 
 .app-shell .brand-copy small {
   margin-top: 4px;
-  letter-spacing: 0.22em;
+  font-size: 10px;
+  letter-spacing: 0.18em;
   color: var(--muted);
 }
 
 .app-shell .workspace-label {
-  padding: 0 4px 6px;
+  padding: 0 6px 8px;
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .app-shell .cohort-card {
   gap: 10px;
   margin: 0 0 8px;
-  padding: 8px 4px 18px;
-  background: transparent !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--line) !important;
-  border-radius: 0;
+  padding: 10px 10px 14px;
+  background: var(--soft) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px;
 }
 
 .app-shell .cohort-icon {
   width: 28px;
   height: 28px;
   border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.app-shell .cohort-card small {
+  color: var(--muted);
+}
+
+.app-shell .cohort-card b {
+  color: var(--text);
 }
 
 .app-shell .nav-list {
-  gap: 2px;
-  margin-top: 16px;
+  gap: 3px;
+  margin-top: 14px;
 }
 
 .app-shell .nav-item {
   height: auto;
   min-height: 40px;
-  gap: 12px;
-  padding: 9px 10px;
+  gap: 11px;
+  padding: 8px 10px;
   border: 0 !important;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent !important;
   box-shadow: none !important;
-  outline: none;
   color: var(--muted);
   font-size: 13.5px;
-  font-weight: 550;
+  font-weight: 600;
   transform: none !important;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .app-shell .nav-item::after,
@@ -142,53 +220,66 @@ html[data-theme="dark"] #root {
   display: none !important;
 }
 
-.app-shell .nav-item:hover,
-.app-shell .nav-item:focus,
-.app-shell .nav-item:focus-visible {
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  outline: none;
+.app-shell .nav-item > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+}
+
+.app-shell .nav-item:hover {
+  background: var(--soft) !important;
   color: var(--text);
   transform: none !important;
 }
 
 .app-shell .nav-item.active,
-.app-shell .nav-item.active:hover,
-.app-shell .nav-item.active:focus,
-.app-shell .nav-item.active:focus-visible {
-  background: transparent !important;
+.app-shell .nav-item.active:hover {
+  background: var(--accent-soft) !important;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 700;
+  border-radius: 0 8px 8px 0;
   box-shadow: inset 3px 0 0 var(--mint) !important;
 }
 
 .app-shell[dir="rtl"] .nav-item.active,
-.app-shell[dir="rtl"] .nav-item.active:hover,
-.app-shell[dir="rtl"] .nav-item.active:focus,
-.app-shell[dir="rtl"] .nav-item.active:focus-visible {
+.app-shell[dir="rtl"] .nav-item.active:hover {
+  border-radius: 8px 0 0 8px;
   box-shadow: inset -3px 0 0 var(--mint) !important;
 }
 
 .app-shell .nav-item.active > span:first-child,
 .app-shell .nav-item.active svg {
-  color: var(--mint);
+  color: var(--accent-ink);
 }
 
 .app-shell .sidebar-bottom .user-card,
 .app-shell .user-card {
   gap: 10px;
-  padding: 16px 2px 4px;
+  padding: 14px 4px 4px;
   border-top: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
+}
+
+.app-shell .user-card:hover {
+  background: transparent;
+  transform: none;
 }
 
 .app-shell .user-card b {
   overflow: hidden;
+  color: var(--text);
   font-size: 13px;
   font-weight: 650;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.app-shell .user-card small {
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 .app-shell .sidebar-bottom .signout {
@@ -211,12 +302,13 @@ html[data-theme="dark"] #root {
   color: var(--text);
 }
 
-.app-shell .logout-link {
-  display: none;
-}
+/* ==========================================================================
+   Main Area, Topbar & Page Heading
+   ========================================================================== */
 
 .app-shell .main-area {
   margin-inline-start: var(--rail);
+  overflow: visible;
 }
 
 .app-shell[dir="rtl"] .main-area {
@@ -241,9 +333,10 @@ html[data-theme="dark"] #root {
 .app-shell .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 40;
   height: var(--header-h);
   padding: 0 var(--page-pad);
+  gap: 14px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   border-bottom: 1px solid var(--line);
   box-shadow: none;
@@ -281,24 +374,33 @@ html[data-theme="dark"] #root {
   font-size: 13px;
 }
 
+.app-shell .notification-wrap {
+  z-index: 45;
+}
+
+.app-shell .notification-popover {
+  z-index: 50;
+  background: var(--surface);
+  border-color: var(--line);
+}
+
 .app-shell .content {
   max-width: 1280px;
-  padding: 28px var(--page-pad) 48px;
+  padding: 28px var(--page-pad) 56px;
 }
 
 .app-shell .page-heading {
   display: grid;
   gap: 6px;
   align-items: start;
-  margin: 0 0 28px;
+  margin: 0 0 24px;
 }
 
-.app-shell .page-heading h1,
-.app-shell .manager-overview-intro h2 {
-  margin: 0;
+.app-shell .page-heading h1 {
+  margin: 4px 0 4px;
   color: var(--text);
-  font: 750 var(--type-display) / 1.1 Manrope, Cairo, sans-serif;
-  letter-spacing: -0.045em;
+  font: 800 var(--type-display) / 1.12 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.035em;
   overflow-wrap: break-word;
 }
 
@@ -314,21 +416,40 @@ html[data-theme="dark"] #root {
 }
 
 .app-shell .eyebrow {
-  color: var(--mint);
+  color: var(--accent-ink);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
+
+.app-shell .acting-as-banner {
+  margin: 0 0 24px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--mint) 36%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.app-shell .acting-as-banner b {
+  color: var(--accent-ink);
+}
+
+/* ==========================================================================
+   KPI Strips (Consistent Hairline Rhythm Across All Roles)
+   ========================================================================== */
 
 .app-shell .stats-grid,
 .app-shell .manager-summary-grid,
 .app-shell .mentor-workspace-metrics,
-.app-shell .pulse-stats {
+.app-shell .pulse-stats,
+.app-shell .team-summary-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin: 0 0 var(--section-gap);
-  padding: 18px 0;
+  padding: 16px 0;
   overflow: visible;
   border: 0;
   border-block: 1px solid var(--line);
@@ -340,14 +461,16 @@ html[data-theme="dark"] #root {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.app-shell .pulse-stats {
+.app-shell .pulse-stats,
+.app-shell .team-summary-strip {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .app-shell .stat-card,
 .app-shell .manager-metric,
 .app-shell .mentor-workspace-metrics > article,
-.app-shell .pulse-stat {
+.app-shell .pulse-stat,
+.app-shell .team-summary-strip > article {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto;
@@ -355,7 +478,7 @@ html[data-theme="dark"] #root {
   min-height: 0;
   align-content: start;
   gap: 6px;
-  padding: 4px 24px 4px 0;
+  padding: 4px 20px 4px 0;
   border: 0;
   border-radius: 0;
   background: transparent !important;
@@ -366,24 +489,26 @@ html[data-theme="dark"] #root {
 .app-shell .stat-card + .stat-card,
 .app-shell .manager-metric + .manager-metric,
 .app-shell .mentor-workspace-metrics > article + article,
-.app-shell .pulse-stat + .pulse-stat {
-  padding-inline-start: 24px;
+.app-shell .pulse-stat + .pulse-stat,
+.app-shell .team-summary-strip > article + article {
+  padding-inline-start: 20px;
   border-inline-start: 1px solid var(--line);
 }
 
 .app-shell .stat-label,
 .app-shell .manager-metric small,
-.app-shell .pulse-stat small {
+.app-shell .mentor-workspace-metrics small,
+.app-shell .pulse-stat small,
+.app-shell .team-summary-strip small {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
   color: var(--muted);
   font-size: var(--type-meta);
   font-weight: 650;
   letter-spacing: 0.02em;
   overflow-wrap: break-word;
-  white-space: nowrap;
 }
 
 .app-shell .stat-icon,
@@ -396,7 +521,6 @@ html[data-theme="dark"] #root {
   border: 0;
   border-radius: 0;
   background: transparent !important;
-  font-size: 0;
   color: currentColor;
 }
 
@@ -409,7 +533,7 @@ html[data-theme="dark"] #root {
 
 .app-shell .stat-icon.amber,
 .app-shell .manager-metric.amber .manager-metric-icon {
-  color: #e0b45c;
+  color: var(--warn-ink);
 }
 
 .app-shell .stat-icon.slate {
@@ -417,7 +541,7 @@ html[data-theme="dark"] #root {
 }
 
 .app-shell .manager-metric.blue .manager-metric-icon {
-  color: #7eb7d6;
+  color: var(--info-ink);
 }
 
 .app-shell .stat-icon svg,
@@ -430,26 +554,24 @@ html[data-theme="dark"] #root {
 .app-shell .stat-card strong,
 .app-shell .manager-metric strong,
 .app-shell .mentor-workspace-metrics strong,
-.app-shell .pulse-stat b {
+.app-shell .pulse-stat b,
+.app-shell .team-summary-strip b {
   display: block;
   grid-column: 1;
   grid-row: auto;
   margin: 0;
   color: var(--text);
-  font: 700 var(--type-kpi) / 1 Manrope, Cairo, sans-serif;
-  letter-spacing: -0.04em;
+  font: 750 var(--type-kpi) / 1.05 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
-}
-
-.app-shell .stat-card > small {
-  grid-column: 1;
-  grid-row: auto;
 }
 
 .app-shell .stat-card > small,
 .app-shell .manager-metric > div > span,
-.app-shell .pulse-stat span,
-.app-shell .mentor-workspace-metrics small {
+.app-shell .mentor-workspace-metrics .kpi-foot,
+.app-shell .pulse-stat span {
+  grid-column: 1;
+  grid-row: auto;
   color: var(--muted);
   font-size: var(--type-meta);
   font-weight: 500;
@@ -465,55 +587,87 @@ html[data-theme="dark"] #root {
   display: none;
 }
 
-.app-shell .pulse-stat-ring {
+/* ==========================================================================
+   Accessible Tabs (Overview Sections & Team Filters)
+   ========================================================================== */
+
+.app-shell .overview-section-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  scrollbar-width: none;
+}
+
+.app-shell .overview-section-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.app-shell .overview-section-tabs > button {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: none !important;
+}
+
+.app-shell .overview-section-tabs > button > span {
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
-  margin: 4px 0;
-  border-radius: 50%;
-  background: conic-gradient(var(--mint) var(--p, 0%), color-mix(in srgb, var(--line) 80%, transparent) 0);
+  color: currentColor;
+  font-size: 0;
 }
 
-.app-shell .pulse-stat-ring::before {
+.app-shell .overview-section-tabs > button > b {
+  font: inherit;
+}
+
+.app-shell .overview-section-tabs > button:hover,
+.app-shell .overview-section-tabs > button:focus-visible {
+  color: var(--text);
+}
+
+.app-shell .overview-section-tabs > button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.app-shell .overview-section-tabs > button[aria-selected="true"]::after {
   content: "";
-  grid-area: 1 / 1;
-  width: 54px;
-  height: 54px;
-  border-radius: inherit;
-  background: var(--bg);
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--mint);
 }
 
-.app-shell .pulse-stat-ring b {
-  grid-area: 1 / 1;
-  z-index: 1;
-  margin: 0;
-  font-size: 1.25rem;
+.app-shell .overview-section-tabs > button[aria-selected="true"] > span {
+  color: var(--accent-ink);
 }
 
-.app-shell .pulse-stat-months {
-  display: flex;
-  gap: 4px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-shell .pulse-stat-months li {
-  flex: 1;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.app-shell .pulse-stat-months li.done {
-  background: var(--mint);
-}
-
-.app-shell .pulse-stat-months li.now {
-  height: 8px;
-  background: #f0d36a;
-}
+/* ==========================================================================
+   Flush Root Panels & Framed Content Cards
+   ========================================================================== */
 
 .app-shell .pulse-home,
 .app-shell .pulse-page,
@@ -526,25 +680,8 @@ html[data-theme="dark"] #root {
   min-width: 0;
 }
 
-.app-shell .pulse-split,
-.app-shell .pulse-snippets,
-.app-shell .pulse-you-body,
-.app-shell .pulse-work {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 0.9fr);
-  gap: 0 40px;
-  min-width: 0;
-}
-
-.app-shell .pulse-you,
-.app-shell .pulse-cohort,
-.app-shell .pulse-card,
-.app-shell .table-panel,
-.app-shell .overview-card,
-.app-shell .analysis-card,
-.app-shell .manager-mentor-card,
-.app-shell .manager-overview-intro,
-.app-shell .assignment-alert {
+/* Flush structural wrappers — reset legacy 20px box padding so children align cleanly */
+.app-shell .table-panel {
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -556,328 +693,287 @@ html[data-theme="dark"] #root {
   transform: none !important;
 }
 
-.app-shell .pulse-you-pace,
-.app-shell .pulse-you-side,
-.app-shell .pulse-card {
-  min-width: 0;
-  padding: 0;
+.app-shell .table-panel > .table-heading,
+.app-shell .table-panel > .filter-bar,
+.app-shell .table-panel > .table-pagination,
+.app-shell .table-panel > .table-footer,
+.app-shell .table-panel > .manage-list,
+.app-shell .table-panel > .account-filter,
+.app-shell .table-panel > .account-list,
+.app-shell .table-panel > .intervention-form,
+.app-shell .table-panel > .settings-note {
+  padding-inline: 0;
+  margin-inline: 0;
 }
 
-.app-shell .pulse-you-side {
-  padding-inline-start: 32px;
-  border-inline-start: 1px solid var(--line);
-  background: transparent;
-}
-
-.app-shell .pulse-you-pace h3,
-.app-shell .pulse-you-side h3,
-.app-shell .pulse-card h3,
-.app-shell .table-heading h2,
-.app-shell .cohort-histogram h2,
-.app-shell .manager-section-heading h2 {
-  margin: 0 0 10px;
-  color: var(--text);
-  font: 700 var(--type-title) / 1.25 Manrope, Cairo, sans-serif;
-  letter-spacing: -0.03em;
-}
-
-.app-shell .pulse-you-pace p,
-.app-shell .pulse-card p {
-  margin: 0 0 14px;
-  font-size: var(--type-body);
-  line-height: 1.55;
-}
-
-.app-shell .pulse-see-more {
-  min-height: 0;
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--mint);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.app-shell .pulse-person-list,
-.app-shell .pulse-team-list,
-.app-shell .pulse-notes,
-.app-shell .pulse-gap-list,
-.app-shell .pulse-path {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-shell .pulse-person-list button,
-.app-shell .pulse-team-list button,
-.app-shell .pulse-gap-list button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 12px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  text-align: start;
-}
-
-.app-shell .pulse-person-list li:first-child button,
-.app-shell .pulse-team-list li:first-child button,
-.app-shell .pulse-gap-list li:first-child button {
-  border-top: 0;
-  padding-top: 2px;
-}
-
-.app-shell .pulse-person-list button {
-  justify-content: flex-start;
-}
-
-.app-shell .pulse-person-list b,
-.app-shell .pulse-team-list b,
-.app-shell .pulse-notes b {
-  display: block;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.app-shell .pulse-person-list small,
-.app-shell .pulse-team-list small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.app-shell .pulse-status-pill {
-  display: inline-flex;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.app-shell .pulse-status-pill.on { color: #6fd4c2; }
-.app-shell .pulse-status-pill.watch { color: #e0b45c; }
-.app-shell .pulse-status-pill.progress { color: #7eb7d6; }
-
-.app-shell .pulse-mentor-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin: 0 0 8px;
-}
-
-.app-shell .pulse-you-side blockquote {
-  margin: 12px 0 0;
-  padding: 12px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-
-.app-shell .pulse-track {
-  overflow: visible;
-}
-
-.app-shell .pulse-track-bar {
-  position: relative;
-  height: 6px;
-  overflow: visible;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.app-shell .pulse-track-fill {
-  display: block;
-  height: 6px;
-  border-radius: inherit;
-  background: var(--mint);
-}
-
-.app-shell .pulse-track-tick,
-.app-shell .pulse-track-you {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.app-shell .pulse-track-tick {
-  width: 2px;
-  height: 12px;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--text) 55%, transparent);
-}
-
-.app-shell .pulse-track-tick.expected {
-  height: 14px;
-  background: #e0b45c;
-}
-
-.app-shell .pulse-track-you {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 0 2px var(--surface);
-  z-index: 1;
-}
-
-.app-shell .pulse-track-caption {
+.app-shell .table-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 6px 12px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 12px;
+  gap: 12px 16px;
+  padding: 0 0 14px;
+  margin: 0;
 }
 
-.app-shell .pulse-person-panel {
-  width: min(680px, calc(100vw - 32px));
-  height: auto;
-  max-height: min(85dvh, 760px);
-  margin: auto;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg) !important;
-  box-shadow: none;
+.app-shell .table-heading h2 {
+  margin: 2px 0 4px;
+  color: var(--text);
+  font: 750 var(--type-title) / 1.25 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.025em;
 }
 
-.app-shell .pulse-person-panel .detail-header {
-  height: auto;
+.app-shell .settings-panel {
+  padding: 0;
+}
+
+/* Framed surface cards */
+.app-shell .overview-card,
+.app-shell .analysis-card,
+.app-shell .cohort-histogram,
+.app-shell .manager-mentor-card,
+.app-shell .team-mentor-card,
+.app-shell .project-student-card,
+.app-shell .project-insight-card,
+.app-shell .mentor-workspace-hero,
+.app-shell .mentor-workspace-roster,
+.app-shell .mentor-workspace-followups,
+.app-shell .pulse-rules-card,
+.app-shell .pulse-month-card,
+.app-shell .student-cohort-summary,
+.app-shell .profile-about,
+.app-shell .profile-quote,
+.app-shell .profile-notes,
+.app-shell .profile-viewed-quote,
+.app-shell .student-profile-pace-card,
+.app-shell .student-profile-interventions,
+.app-shell .access-empty {
+  min-width: 0;
   min-height: 0;
-  padding: 18px 24px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  transform: none !important;
 }
 
-.app-shell .pulse-person-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 0;
-  min-width: 0;
-  padding: 8px 24px 20px;
+.app-shell .overview-card > .table-heading,
+.app-shell .mentor-workspace-roster > .table-heading,
+.app-shell .mentor-workspace-followups > .table-heading {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
 }
 
-.app-shell .pulse-person-grid > section {
-  min-width: 0;
+.app-shell .overview-card .distribution-list {
+  padding: 6px 0 0;
 }
 
-.app-shell .pulse-person-grid > section + section {
-  padding-inline-start: 28px;
-  border-inline-start: 1px solid var(--line);
-}
-
-.app-shell .pulse-person-grid h3 {
-  margin: 0 0 12px;
-  font: 700 1rem / 1.3 Manrope, Cairo, sans-serif;
-}
-
-.app-shell .pulse-person-grid .status-badge {
-  margin: 0 0 12px;
-}
-
-.app-shell .pulse-person-grid dl,
-.app-shell .pulse-meta-list {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-}
-
-.app-shell .pulse-person-grid dl > div,
-.app-shell .pulse-meta-list > div {
-  display: grid;
-  gap: 3px;
-}
-
-.app-shell .pulse-person-grid dt,
-.app-shell .pulse-meta-list dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.app-shell .pulse-person-grid dd,
-.app-shell .pulse-meta-list dd {
-  margin: 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.app-shell .pulse-person-panel .pulse-track {
-  margin: 4px 0 14px;
-}
-
-.app-shell .pulse-person-panel .pulse-track-caption {
-  display: none;
-}
-
-.app-shell .student-detail-actions {
-  padding: 0 24px 20px;
-}
+/* ==========================================================================
+   Manager Overview & Mentor Performance
+   ========================================================================== */
 
 .app-shell .manager-overview-intro {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell .manager-overview-intro h2 {
+  margin: 0 0 6px;
+  color: var(--text);
+  font: 750 1.375rem / 1.25 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .app-shell .manager-overview-intro + .manager-summary-grid {
   margin-top: 0;
 }
 
+.app-shell .assignment-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  margin: 0;
+  padding: 15px 18px;
+  border: 1px solid color-mix(in srgb, #e0b45c 42%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, #e0b45c 9%, var(--surface)) !important;
+  box-shadow: none !important;
+}
+
+.app-shell .assignment-alert b {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.app-shell .assignment-alert small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.app-shell .manager-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.app-shell .manager-section-heading h3,
+.app-shell .cohort-histogram h2,
+.app-shell .pulse-you-pace h3,
+.app-shell .pulse-you-side h3,
+.app-shell .pulse-card h3 {
+  margin: 4px 0 4px;
+  color: var(--text);
+  font: 750 var(--type-title) / 1.25 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.app-shell .manager-section-heading > span,
+.app-shell .cohort-histogram-total,
+.app-shell .analysis-card-heading > span {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.app-shell .manager-mentor-grid,
+.app-shell .team-mentor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+  gap: 16px !important;
+}
+
+.app-shell .manager-mentor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-content: start;
+  gap: 14px;
+}
+
+.app-shell .manager-mentor-card:hover {
+  border-color: color-mix(in srgb, var(--mint) 42%, var(--line));
+}
+
+.app-shell .manager-track-rate {
+  color: var(--accent-ink);
+  font: 750 18px / 1.1 Manrope, Cairo, sans-serif;
+}
+
+.app-shell .manager-track-rate small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.app-shell .manager-cohort-rate {
+  margin: 0;
+}
+
+.app-shell .manager-rate-track,
+.app-shell .team-capacity-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--soft);
+}
+
+.app-shell .manager-rate-track i,
+.app-shell .team-capacity-track i,
+.app-shell .mentor-picker-option-info > i em {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mint), #6ed98b);
+}
+
+.app-shell .mentor-open-workspace {
+  margin-top: 2px;
+  border-color: var(--line);
+  background: var(--soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+}
+
+.app-shell .mentor-open-workspace:hover {
+  border-color: var(--mint);
+  background: var(--accent-soft);
+}
+
+/* ==========================================================================
+   Overview Grid & Analytics Cards
+   ========================================================================== */
+
 .app-shell .overview-grid,
 .app-shell .manager-analysis-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 0 40px;
-  overflow: visible;
-  border: 0;
+  align-items: stretch;
+  gap: 18px;
+  margin: 0;
 }
 
-.app-shell .manager-analysis-grid {
-  align-items: start;
-  gap: 36px 48px;
+.app-shell .overview-card .attention-row {
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+  border-radius: 8px;
 }
 
-.app-shell .overview-card .attention-row-preview {
+.app-shell .overview-card .attention-row:first-of-type {
+  border-top: 0;
+}
+
+.app-shell .overview-card .attention-reason {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .pulse-see-more,
+.app-shell .cohort-level-view-all {
   min-height: 0;
-  padding: 8px 0;
-  gap: 10px;
-}
-
-.app-shell .overview-card .attention-row-preview .attention-reason,
-.app-shell .overview-card .attention-row-preview .attention-arrow {
-  display: none;
-}
-
-.app-shell .overview-grid > .overview-card + .overview-card {
-  padding-inline-start: 32px;
-  border-inline-start: 1px solid var(--line);
-}
-
-.app-shell .manager-analysis-grid > .analysis-card {
-  min-height: 0;
-  padding: 0;
+  margin: 0;
+  padding: 4px 0;
   border: 0;
   background: transparent;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.app-shell .manager-analysis-grid .analysis-card-heading {
+.app-shell .pulse-see-more:hover,
+.app-shell .cohort-level-view-all:hover {
+  text-decoration: underline;
+}
+
+.app-shell .analysis-card-heading {
   align-items: flex-end;
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+
+.app-shell .analysis-card-heading small {
+  color: var(--accent-ink);
 }
 
 .app-shell .pace-chart-body {
@@ -890,9 +986,10 @@ html[data-theme="dark"] #root {
 .app-shell .pace-mix-track {
   display: flex;
   height: 8px;
+  gap: 2px;
   overflow: hidden;
   border-radius: 99px;
-  background: var(--line);
+  background: var(--soft);
 }
 
 .app-shell .pace-mix-seg {
@@ -904,7 +1001,7 @@ html[data-theme="dark"] #root {
 }
 
 .app-shell .pace-mix-seg.selected {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent);
 }
 
 .app-shell .pace-legend {
@@ -921,10 +1018,10 @@ html[data-theme="dark"] #root {
   gap: 10px;
   width: 100%;
   min-height: 40px;
-  padding: 8px 0;
+  padding: 8px 6px;
   border: 0;
   border-top: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--muted);
@@ -936,7 +1033,13 @@ html[data-theme="dark"] #root {
   border-top: 0;
 }
 
+.app-shell .pace-legend-row:hover {
+  background: var(--soft) !important;
+  color: var(--text);
+}
+
 .app-shell .pace-legend-row.selected {
+  background: var(--accent-soft) !important;
   color: var(--text);
 }
 
@@ -953,7 +1056,7 @@ html[data-theme="dark"] #root {
   height: 6px;
   overflow: hidden;
   border-radius: 99px;
-  background: var(--line);
+  background: var(--soft);
 }
 
 .app-shell .pace-legend-bar i {
@@ -962,28 +1065,10 @@ html[data-theme="dark"] #root {
   border-radius: inherit;
 }
 
-.app-shell .pace-legend-row b {
-  color: var(--text);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
+.app-shell .pace-legend-row b,
 .app-shell .pace-legend-row small {
-  color: var(--muted);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: end;
-}
-
-.app-shell .analysis-card-heading > span {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
 }
 
 .app-shell .level-average-pair {
@@ -991,20 +1076,20 @@ html[data-theme="dark"] #root {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
   margin: 0 0 16px;
-  padding: 14px 0;
+  padding: 10px 0;
   border-block: 1px solid var(--line);
   background: transparent;
 }
 
 .app-shell .level-average-pair > button {
+  position: relative;
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   min-height: 0;
-  padding: 0 16px 10px 0;
+  padding: 4px 12px 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent !important;
   box-shadow: none !important;
@@ -1013,365 +1098,148 @@ html[data-theme="dark"] #root {
   transform: none !important;
 }
 
+.app-shell .level-average-pair > button:first-child {
+  padding-inline-start: 0;
+}
+
 .app-shell .level-average-pair > button + button {
-  padding-inline-start: 16px;
   border-inline-start: 1px solid var(--line);
 }
 
-.app-shell .level-average-pair > button:hover,
-.app-shell .level-average-pair > button:focus-visible {
-  background: transparent !important;
-  transform: none !important;
+.app-shell .level-average-pair > button:hover {
+  background: var(--soft) !important;
 }
 
-.app-shell .level-average-pair > button.selected {
-  border-bottom-color: var(--mint);
-  background: transparent !important;
-  box-shadow: none !important;
+.app-shell .level-average-pair > button.selected::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--mint);
 }
 
 .app-shell .analysis-drilldown {
   align-content: start;
   gap: 0;
-  margin-top: 8px;
-  padding-top: 0;
-  max-height: calc(3 * 52px);
+  margin-top: 10px;
+  padding-top: 4px;
+  max-height: calc(3 * 52px + 8px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 .app-shell .analysis-drilldown > button {
-  min-height: 52px;
-  padding: 10px 0;
+  min-height: 48px;
+  padding: 8px 6px;
   border: 0;
   border-top: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent !important;
   box-shadow: none !important;
   transform: none !important;
 }
 
-.app-shell .analysis-drilldown > button:hover:not(:disabled),
-.app-shell .analysis-drilldown > button:focus-visible {
-  background: transparent !important;
-  transform: none !important;
+.app-shell .analysis-drilldown > button:first-child {
+  border-top: 0;
+}
+
+.app-shell .analysis-drilldown > button:hover:not(:disabled) {
+  background: var(--soft) !important;
 }
 
 .app-shell .author-chart-row,
+.app-shell .month-chart-row {
+  padding: 8px 6px;
+  border-radius: 8px;
+  transform: none !important;
+}
+
 .app-shell .author-chart-row:hover,
-.app-shell .author-chart-row.selected {
-  padding: 8px 0;
-  border-radius: 0;
-  background: transparent !important;
-  transform: none !important;
+.app-shell .month-chart-row:hover {
+  background: var(--soft) !important;
 }
 
-.app-shell .author-chart-rank {
-  border-radius: 8px;
+.app-shell .author-chart-row.selected,
+.app-shell .month-chart-row.selected {
+  background: var(--accent-soft) !important;
 }
 
-.app-shell .analysis-drilldown::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-.app-shell .analysis-drilldown:focus-visible {
-  outline: 2px solid #27b394;
-  outline-offset: 2px;
-}
-
-.app-shell .manager-mentor-grid,
-.app-shell .team-mentor-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)) !important;
-  gap: 20px 32px !important;
-}
-
-.app-shell .manager-mentor-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 12px;
-  padding: 0 0 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.app-shell .manager-rate-track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.app-shell .manager-rate-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--mint), #78e860);
-}
-
-.app-shell .filter-bar {
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.app-shell .search-box,
-.app-shell .filter-bar select {
-  min-width: min(100%, 180px);
-  min-height: 40px;
-  border-color: var(--line);
-  border-radius: 8px;
-  background: transparent;
-}
-
-.app-shell .project-progress-filters {
-  margin: 0;
-}
-
-.app-shell .project-progress-filters .search-box {
-  max-width: none;
-  flex: 1 1 240px;
-}
-
-.app-shell .project-progress-filters select {
-  flex: 0 1 240px;
-}
-
-.app-shell .overview-section-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  margin: 0 0 28px;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.app-shell .overview-section-tabs > button {
-  display: grid;
-  justify-items: center;
-  align-content: end;
-  gap: 6px;
-  flex: none;
-  width: 100%;
-  min-height: 52px;
-  margin: 0;
-  padding: 8px 8px 10px;
-  overflow: visible;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.25;
-  text-align: center;
-  white-space: normal;
-  transform: none !important;
-}
-
-.app-shell .overview-section-tabs > button > span {
-  display: grid;
-  color: inherit;
-  font-size: 0;
-}
-
-.app-shell .overview-section-tabs > button > b {
-  font: inherit;
-  overflow-wrap: anywhere;
-}
-
-.app-shell .overview-section-tabs > button:hover,
-.app-shell .overview-section-tabs > button:focus-visible {
-  color: var(--text);
-}
-
-.app-shell .overview-section-tabs > button.active,
-.app-shell .overview-section-tabs > button[aria-selected="true"] {
-  border-bottom-color: var(--mint);
-  background: transparent !important;
-  color: var(--text);
-}
-
-.app-shell .table-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 12px;
-}
-
-.app-shell .table-panel table {
-  width: 100%;
-  table-layout: auto !important;
-}
-
-.app-shell .table-panel th,
-.app-shell .table-panel td {
-  overflow-wrap: normal;
-  word-break: normal;
-  white-space: nowrap;
-}
-
-.app-shell .table-panel th {
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.app-shell .table-scroll {
-  max-height: none;
-  overflow-x: auto;
-  overflow-y: visible;
-  overscroll-behavior-x: contain;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--mint) 42%, var(--line))
-    color-mix(in srgb, var(--soft) 80%, transparent);
-}
-
-.app-shell .table-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.app-shell .table-scroll::-webkit-scrollbar-track {
-  margin: 0 4px 2px;
-  background: color-mix(in srgb, var(--soft) 70%, transparent);
-  border-radius: 99px;
-}
-
-.app-shell .table-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--mint) 38%, var(--line));
-  border: 2px solid transparent;
-  border-radius: 99px;
-  background-clip: padding-box;
-}
-
-.app-shell .table-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--mint);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.app-shell .table-scroll::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-.app-shell .table-panel thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg);
-}
-
-.app-shell .table-panel th:first-child,
-.app-shell .table-panel td:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--bg);
-  box-shadow: 8px 0 12px -8px color-mix(in srgb, var(--bg) 88%, #000);
-}
-
-.app-shell .table-panel thead th:first-child {
-  z-index: 3;
-}
-
-.app-shell[dir="rtl"] .table-panel th:first-child,
-.app-shell[dir="rtl"] .table-panel td:first-child {
-  left: auto;
-  right: 0;
-  box-shadow: -8px 0 12px -8px color-mix(in srgb, var(--bg) 88%, #000);
-}
-
-.app-shell .cohort-histogram {
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-}
+/* ==========================================================================
+   Cohort Histogram
+   ========================================================================== */
 
 .app-shell .cohort-histogram header {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
 }
 
 .app-shell .cohort-histogram header p {
-  max-width: 42rem;
+  max-width: 44rem;
 }
 
 .app-shell .cohort-histogram-chart {
   display: flex;
   gap: 6px;
   min-height: 180px;
-  overflow: visible;
+  margin: 14px 0 18px;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 .app-shell .cohort-level-bar {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 0 36px;
+  min-width: 36px;
   background: transparent;
   border: 0;
 }
 
+.app-shell .cohort-level-bar-track {
+  width: min(100%, 38px);
+}
+
+.app-shell .cohort-level-bar.yours .cohort-level-bar-track {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
 .app-shell .cohort-level-bar.yours i {
-  background: #f0d36a;
+  background: linear-gradient(180deg, #f0d36a, var(--mint));
 }
 
 .app-shell .cohort-level-roster-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   align-content: start;
-  gap: 0;
-  max-height: calc(3 * 77px);
+  gap: 8px;
+  max-height: 248px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.app-shell .cohort-level-roster-grid::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-.app-shell .cohort-level-roster-grid:focus-visible {
-  outline: 2px solid #27b394;
-  outline-offset: 2px;
+  scrollbar-width: thin;
 }
 
 .app-shell .cohort-level-student {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  align-items: start;
+  gap: 6px 12px;
+  align-items: center;
   width: 100%;
-  padding: 12px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
   text-align: start;
+}
+
+.app-shell .cohort-level-student:hover,
+.app-shell .cohort-level-student.highlighted {
+  border-color: color-mix(in srgb, var(--mint) 48%, var(--line));
+  background: var(--accent-soft);
 }
 
 .app-shell .cohort-level-student-name {
@@ -1396,54 +1264,88 @@ html[data-theme="dark"] #root {
   font-style: normal;
 }
 
-.app-shell .cohort-level-student.highlighted,
-.app-shell .cohort-level-student:hover {
-  background: transparent;
-}
+/* ==========================================================================
+   Filter Bar, Toolbar Controls & Responsive Data Table
+   ========================================================================== */
 
-.app-shell .cohort-level-view-all {
-  min-height: 0;
-  margin: 12px 0 0;
+.app-shell .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mint);
-  font-size: 13px;
-  font-weight: 650;
 }
 
-.app-shell .pulse-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.app-shell .pulse-filter button {
-  min-height: 0;
-  padding: 6px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-}
-
-.app-shell .pulse-filter button[aria-pressed="true"] {
-  border-bottom-color: var(--mint);
-  background: transparent;
+.app-shell .search-box,
+.app-shell .filter-bar select,
+.app-shell .sort-toggle {
+  height: 38px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
+  font-size: 13px;
+}
+
+.app-shell .search-box {
+  flex: 1 1 220px;
+  min-width: min(100%, 200px);
+  max-width: none;
+  padding: 0 11px;
+}
+
+.app-shell .filter-bar select {
+  flex: 0 1 165px;
+  min-width: 130px;
+  padding: 0 10px;
+  color: var(--text);
+}
+
+.app-shell .sort-toggle {
+  padding: 0 13px;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.app-shell .sort-toggle:hover {
+  background: var(--soft);
+}
+
+.app-shell .sort-toggle.active {
+  border-color: var(--mint);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.app-shell .clear-filters {
+  min-height: 38px;
+  padding: 0 8px;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.app-shell .project-progress-filters {
+  margin: 0;
+}
+
+.app-shell .project-progress-filters select {
+  flex: 0 1 220px;
 }
 
 .app-shell .scope-filter {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: stretch;
-  min-height: 40px;
+  min-height: 38px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: transparent;
+  background: var(--surface);
 }
 
 .app-shell .scope-filter button {
@@ -1453,7 +1355,7 @@ html[data-theme="dark"] #root {
   border-radius: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -1463,29 +1365,706 @@ html[data-theme="dark"] #root {
 }
 
 .app-shell .scope-filter button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--mint) 16%, transparent);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
 .app-shell .setting-action,
 .app-shell .primary-button {
-  min-height: 40px;
+  min-height: 38px;
   padding: 0 14px;
   border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
 }
 
-.app-shell .page-footer {
-  margin-top: 8px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
+.app-shell .setting-action {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
 }
 
-.app-shell .mobile-account,
-.app-shell .account-sheet,
-.app-shell .account-sheet-backdrop {
+.app-shell .setting-action:hover {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
+}
+
+.app-shell .primary-button {
+  background: var(--mint);
+  color: #062b25;
+  font-weight: 750;
+}
+
+.app-shell .primary-button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.app-shell .cohort-pill {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+/* Data Table Frame + Sticky Column/Header Integrity */
+.app-shell .table-scroll {
+  max-height: min(68dvh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  scrollbar-width: thin;
+}
+
+.app-shell .table-panel table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto !important;
+}
+
+.app-shell .table-panel th,
+.app-shell .table-panel td {
+  padding: 11px 14px;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .table-panel tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.app-shell .table-panel thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-shell .table-panel th:first-child,
+.app-shell .table-panel td:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  padding-inline-start: 16px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--line);
+}
+
+.app-shell .table-panel thead th:first-child {
+  z-index: 3;
+  background: var(--soft);
+}
+
+.app-shell .table-panel tbody tr.student-row:hover > td {
+  background: var(--soft);
+}
+
+.app-shell .table-panel tbody tr.student-row:hover > td:first-child {
+  background: var(--soft);
+}
+
+.app-shell .table-pagination {
+  padding: 14px 0 6px;
+}
+
+.app-shell .table-footer {
+  padding: 12px 0 0;
+}
+
+/* ==========================================================================
+   Project Progress
+   ========================================================================== */
+
+.app-shell .project-progress {
+  display: grid;
+  gap: 18px;
+  padding: 0;
+}
+
+.app-shell .project-student-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.app-shell .project-student-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.app-shell .project-student-card:hover {
+  border-color: color-mix(in srgb, var(--mint) 44%, var(--line));
+}
+
+.app-shell .project-student-meter {
+  margin: 0;
+  height: 5px;
+}
+
+.app-shell .project-completion-details {
+  align-content: start;
+  align-self: start;
+  gap: 12px;
+  margin-top: 0;
+  padding-top: 12px;
+}
+
+.app-shell .project-completed-list {
+  scrollbar-width: thin;
+}
+
+.app-shell .project-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.app-shell .project-card-actions .setting-action {
+  margin-inline-start: auto;
+}
+
+.app-shell .project-completion-toggle {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.app-shell .project-completion-toggle:hover {
+  transform: none;
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+}
+
+.app-shell .project-insights-grid {
+  gap: 16px;
+}
+
+.app-shell .project-insight-card {
+  padding: 18px 20px;
+}
+
+/* ==========================================================================
+   Team Management & Mentor Picker
+   ========================================================================== */
+
+.app-shell .team-management-panel {
+  display: grid;
+  gap: 24px;
+}
+
+.app-shell .team-assignment-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .team-assignment-filters button {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.app-shell .team-assignment-filters button:hover {
+  color: var(--text);
+}
+
+.app-shell .team-assignment-filters button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.app-shell .team-assignment-filters button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--mint);
+}
+
+.app-shell .team-assignment-list {
+  margin-top: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.app-shell .team-assignment-row {
+  background: var(--surface);
+  border-radius: 0;
+}
+
+.app-shell .team-assignment-row:first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.app-shell .team-assignment-row:last-child {
+  border-bottom: 0;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.app-shell .mentor-picker-trigger {
+  background: var(--soft);
+  border-color: var(--line);
+  border-radius: 10px;
+  min-height: 42px;
+}
+
+.app-shell .mentor-picker-trigger:hover,
+.app-shell .mentor-picker.is-open .mentor-picker-trigger {
+  background: var(--surface);
+  border-color: var(--mint);
+}
+
+.app-shell .mentor-picker-option-info > i {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .team-mentor-section > header {
+  align-content: start;
+  height: auto;
+}
+
+.app-shell .team-mentor-section > header > small {
+  flex: 0 1 auto;
+  max-width: 16rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .team-mentor-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Mentor Workspace View
+   ========================================================================== */
+
+.app-shell .mentor-workspace-hero {
+  padding: clamp(20px, 2.5vw, 28px);
+}
+
+.app-shell .mentor-workspace-roster .table-scroll {
+  border-radius: 10px;
+}
+
+.app-shell .mentor-workspace-followup-list article {
+  padding: 14px 0;
+}
+
+.app-shell .mentor-workspace-followup-list article:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.app-shell .mentor-workspace-empty {
+  padding: 12px 0 0;
+}
+
+/* ==========================================================================
+   Follow-ups, Manage Students, Accounts & Settings
+   ========================================================================== */
+
+.app-shell .intervention-form {
+  padding: 0 0 18px;
+}
+
+.app-shell .intervention-item {
+  padding: 16px 0;
+}
+
+.app-shell .intervention-item .follow-up-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.app-shell .intervention-item .follow-up-meta b {
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+.app-shell .intervention-item .follow-up-meta .follow-up-role {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.app-shell .intervention-item .follow-up-meta .follow-up-role-redundant {
   display: none;
 }
 
+.app-shell .intervention-item .follow-up-meta time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.app-shell .manage-list {
+  display: grid;
+  gap: 12px;
+}
+
+.app-shell .manage-row.manage-student-metrics {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.app-shell .account-filter {
+  background: var(--surface);
+}
+
+.app-shell .account-list {
+  display: grid;
+  gap: 10px;
+}
+
+.app-shell .account-row {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+/* ==========================================================================
+   Student & Mentor Pulse Views
+   ========================================================================== */
+
+.app-shell .pulse-split,
+.app-shell .pulse-snippets,
+.app-shell .pulse-you-body,
+.app-shell .pulse-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
+  gap: 24px 36px;
+  min-width: 0;
+}
+
+.app-shell .pulse-you,
+.app-shell .pulse-cohort,
+.app-shell .pulse-card {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell .pulse-cohort {
+  display: grid;
+  gap: 24px;
+}
+
+.app-shell .pulse-you-pace,
+.app-shell .pulse-you-side,
+.app-shell .pulse-card {
+  min-width: 0;
+  padding: 0;
+}
+
+.app-shell .pulse-you-side {
+  padding-inline-start: 28px;
+  border-inline-start: 1px solid var(--line);
+  background: transparent;
+}
+
+.app-shell .pulse-you-pace p,
+.app-shell .pulse-card p {
+  margin: 0 0 14px;
+  font-size: var(--type-body);
+  line-height: 1.55;
+}
+
+.app-shell .pulse-stat-ring {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin: 4px 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) var(--p, 0%), color-mix(in srgb, var(--line) 80%, transparent) 0);
+}
+
+.app-shell .pulse-stat-ring::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 50px;
+  height: 50px;
+  border-radius: inherit;
+  background: var(--bg);
+}
+
+.app-shell .pulse-stat-ring b {
+  grid-area: 1 / 1;
+  z-index: 1;
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.app-shell .pulse-stat-months {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .pulse-stat-months li {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-stat-months li.done {
+  background: var(--mint);
+}
+
+.app-shell .pulse-stat-months li.now {
+  height: 8px;
+  background: #e5b84b;
+}
+
+.app-shell .pulse-person-list,
+.app-shell .pulse-team-list,
+.app-shell .pulse-notes,
+.app-shell .pulse-gap-list,
+.app-shell .pulse-path {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shell .pulse-person-list button,
+.app-shell .pulse-team-list button,
+.app-shell .pulse-gap-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 11px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  transition: background-color 140ms ease;
+}
+
+.app-shell .pulse-person-list li:first-child button,
+.app-shell .pulse-team-list li:first-child button,
+.app-shell .pulse-gap-list li:first-child button {
+  border-top: 0;
+}
+
+.app-shell .pulse-person-list button:hover,
+.app-shell .pulse-team-list button:hover,
+.app-shell .pulse-gap-list button:hover {
+  background: var(--soft);
+}
+
+.app-shell .pulse-team-list button.active {
+  background: var(--accent-soft);
+}
+
+.app-shell .pulse-person-list button > span:first-of-type {
+  min-width: 0;
+}
+
+.app-shell .pulse-person-list button .status-badge {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+}
+
+.app-shell .pulse-person-list b,
+.app-shell .pulse-team-list b,
+.app-shell .pulse-notes b {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-person-list small,
+.app-shell .pulse-team-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-shell .pulse-notes li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .pulse-notes li:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.app-shell .pulse-notes li > button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.app-shell .pulse-notes time {
+  display: block;
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-shell .pulse-notes p {
+  margin: 0;
+}
+
+.app-shell .pulse-status-pill {
+  display: inline-flex;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.app-shell .pulse-status-pill.on { color: var(--accent-ink); border-color: color-mix(in srgb, var(--mint) 36%, var(--line)); }
+.app-shell .pulse-status-pill.watch { color: var(--warn-ink); border-color: color-mix(in srgb, #e0b45c 40%, var(--line)); }
+.app-shell .pulse-status-pill.progress { color: var(--info-ink); border-color: color-mix(in srgb, #7eb7d6 40%, var(--line)); }
+
+.app-shell .pulse-mentor-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.app-shell .pulse-you-side blockquote {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .pulse-track {
+  overflow: visible;
+}
+
+.app-shell .pulse-track-bar {
+  position: relative;
+  height: 7px;
+  overflow: visible;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.app-shell .pulse-track-fill {
+  display: block;
+  height: 7px;
+  border-radius: inherit;
+  background: var(--mint);
+}
+
+.app-shell .pulse-track-tick,
+.app-shell .pulse-track-you {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.app-shell .pulse-track-tick {
+  width: 2px;
+  height: 13px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.app-shell .pulse-track-tick.expected {
+  height: 15px;
+  background: #e0b45c;
+}
+
+.app-shell .pulse-track-you {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 2px var(--surface);
+  z-index: 1;
+}
+
+.app-shell .pulse-track-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Curriculum Path */
 .app-shell .pulse-path-board,
 .app-shell .pulse-card-wide {
   grid-column: 1 / -1;
@@ -1527,7 +2106,7 @@ html[data-theme="dark"] #root {
 }
 
 .app-shell .pulse-path-legend .done::before { background: var(--mint); }
-.app-shell .pulse-path-legend .now::before { background: #f0d36a; }
+.app-shell .pulse-path-legend .now::before { background: #e5b84b; }
 .app-shell .pulse-path-legend .ahead::before { background: var(--line); }
 .app-shell .pulse-path-legend .gate::before {
   width: 8px;
@@ -1560,8 +2139,8 @@ html[data-theme="dark"] #root {
   content: "";
   position: absolute;
   top: 8px;
-  left: calc(50% + 10px);
-  right: calc(-50% + 10px);
+  inset-inline-start: calc(50% + 10px);
+  inset-inline-end: calc(-50% + 10px);
   height: 2px;
   background: var(--line);
 }
@@ -1584,8 +2163,8 @@ html[data-theme="dark"] #root {
 .app-shell .pulse-path-rail .now .pulse-path-dot {
   width: 16px;
   height: 16px;
-  border-color: #f0d36a;
-  background: #f0d36a;
+  border-color: #e5b84b;
+  background: #e5b84b;
 }
 
 .app-shell .pulse-path-dot.gate {
@@ -1610,9 +2189,9 @@ html[data-theme="dark"] #root {
 .app-shell .pulse-timeline li:not(:last-child)::before {
   content: "";
   position: absolute;
-  top: 28px;
+  top: 36px;
   bottom: 0;
-  left: 17px;
+  inset-inline-start: 17px;
   width: 1px;
   background: var(--line);
 }
@@ -1625,7 +2204,7 @@ html[data-theme="dark"] #root {
   height: 36px;
   border: 1px solid var(--line);
   border-radius: 99px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--muted);
   font-size: 12px;
   font-weight: 800;
@@ -1634,13 +2213,13 @@ html[data-theme="dark"] #root {
 .app-shell .pulse-timeline .done .pulse-timeline-node {
   border-color: var(--mint);
   background: var(--mint);
-  color: #08342c;
+  color: #062b25;
 }
 
 .app-shell .pulse-timeline .now .pulse-timeline-node {
-  border-color: #f0d36a;
-  background: #f0d36a;
-  color: #08342c;
+  border-color: #e5b84b;
+  background: #e5b84b;
+  color: #062b25;
 }
 
 .app-shell .pulse-timeline-node.gate {
@@ -1651,9 +2230,6 @@ html[data-theme="dark"] #root {
   max-width: 560px;
   min-width: 0;
   padding: 0 0 8px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 
 .app-shell .pulse-timeline article header {
@@ -1663,19 +2239,15 @@ html[data-theme="dark"] #root {
   gap: 6px 10px;
 }
 
-.app-shell .pulse-timeline article header b {
-  font-size: 14px;
-}
-
 .app-shell .pulse-timeline article header em {
-  color: #f0d36a;
+  color: var(--warn-ink);
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
 }
 
 .app-shell .pulse-timeline article header em.passed {
-  color: var(--mint);
+  color: var(--accent-ink);
 }
 
 .app-shell .pulse-checkpoint-chip {
@@ -1684,7 +2256,7 @@ html[data-theme="dark"] #root {
   padding: 2px 8px;
   border: 1px solid color-mix(in srgb, var(--mint) 40%, var(--line));
   border-radius: 99px;
-  color: var(--mint);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1714,7 +2286,7 @@ html[data-theme="dark"] #root {
 
 .app-shell .pulse-timeline-meter {
   position: relative;
-  height: 6px;
+  height: 7px;
   margin-top: 12px;
   overflow: visible;
   border-radius: 99px;
@@ -1723,7 +2295,7 @@ html[data-theme="dark"] #root {
 
 .app-shell .pulse-timeline-meter .fill {
   display: block;
-  height: 6px;
+  height: 7px;
   border-radius: inherit;
   background: var(--mint);
 }
@@ -1732,26 +2304,53 @@ html[data-theme="dark"] #root {
   position: absolute;
   top: 50%;
   width: 2px;
-  height: 12px;
+  height: 13px;
   border-radius: 1px;
   background: color-mix(in srgb, var(--text) 55%, transparent);
   transform: translate(-50%, -50%);
 }
 
 .app-shell .pulse-timeline-meter .mark.exp {
-  height: 14px;
+  height: 15px;
   background: #e0b45c;
 }
 
 .app-shell .pulse-timeline .ahead article {
-  opacity: 0.7;
+  opacity: 0.72;
+}
+
+/* Pace Rules & Cohort Shape */
+.app-shell .pulse-rules-head,
+.app-shell .pulse-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.app-shell .pulse-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .pulse-rules-grid dd {
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .app-shell .pulse-month-bars {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   gap: 16px;
-  min-height: 140px;
+  min-height: 168px;
+  padding: 12px 4px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
 }
 
 .app-shell .pulse-month-bars > div {
@@ -1759,15 +2358,22 @@ html[data-theme="dark"] #root {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  min-width: 36px;
+  gap: 6px;
+  min-width: 40px;
+  padding-bottom: 10px;
+}
+
+.app-shell .pulse-month-bars b {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .app-shell .pulse-month-bars span {
   display: block;
-  width: 22px;
+  width: 24px;
   min-height: 4px;
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
   background: var(--mint);
 }
 
@@ -1778,8 +2384,9 @@ html[data-theme="dark"] #root {
   white-space: nowrap;
 }
 
+/* Who Needs You Diverging Gap Chart */
 .app-shell .pulse-gap-list b {
-  flex: 0 0 2.75rem;
+  flex: 0 0 3rem;
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -1788,26 +2395,219 @@ html[data-theme="dark"] #root {
 .app-shell .pulse-gap-bar {
   position: relative;
   flex: 1;
-  height: 4px;
+  height: 6px;
+  border-radius: 99px;
   background: var(--line);
+}
+
+.app-shell .pulse-gap-bar::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: 50%;
+  width: 1px;
+  background: color-mix(in srgb, var(--text) 35%, transparent);
 }
 
 .app-shell .pulse-gap-bar em {
   position: absolute;
   top: 0;
-  height: 4px;
+  height: 6px;
+  border-radius: 99px;
   background: var(--mint);
 }
 
 .app-shell .pulse-gap-bar em.behind {
-  background: #c56b63;
+  background: var(--danger-ink);
 }
 
-.app-shell .student-detail-panel,
-.app-shell .pulse-person-panel {
-  background: var(--bg);
-  border-color: var(--line);
-  box-shadow: none;
+/* ==========================================================================
+   Native <dialog> Modals (Top Layer) & Legacy Portals
+   ========================================================================== */
+
+dialog.pulse-dialog {
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgb(8 20 22 / 24%);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.pulse-dialog[open] {
+  display: block;
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.pulse-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.pulse-dialog {
+    transform: translateY(8px) scale(0.985);
+  }
+
+  dialog.pulse-dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.pulse-dialog[open] {
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.pulse-dialog {
+    transition-duration: 90ms;
+  }
+}
+
+dialog.pulse-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.pulse-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(8 20 22 / 52%);
+  backdrop-filter: blur(4px);
+}
+
+dialog.pulse-person-panel {
+  width: min(680px, calc(100% - 32px));
+  height: auto;
+  max-height: min(86dvh, 760px);
+  overflow: auto;
+}
+
+dialog.student-detail-panel {
+  width: min(560px, calc(100% - 32px));
+  height: auto;
+  max-height: min(88dvh, 800px);
+  overflow: auto;
+}
+
+dialog.student-form-card {
+  width: min(500px, calc(100% - 32px));
+  max-height: min(88dvh, 760px);
+  overflow: auto;
+  padding: 24px;
+}
+
+dialog.info-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 24px;
+}
+
+dialog.info-dialog h1,
+dialog.student-form-card h1 {
+  margin: 6px 32px 10px 0;
+  font: 750 1.25rem / 1.25 Manrope, Cairo, sans-serif;
+}
+
+dialog.pulse-person-panel .detail-header,
+dialog.student-detail-panel .detail-header {
+  height: auto;
+  min-height: 0;
+  padding: 18px 24px;
+}
+
+dialog.pulse-person-panel .detail-header h1 {
+  margin: 0 0 2px;
+  font: 750 1.15rem / 1.25 Manrope, Cairo, sans-serif;
+}
+
+.pulse-person-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 0;
+  min-width: 0;
+  padding: 16px 24px 22px;
+}
+
+.pulse-person-grid > section {
+  min-width: 0;
+}
+
+.pulse-person-grid > section + section {
+  padding-inline-start: 28px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.pulse-person-grid h2,
+.pulse-person-grid h3 {
+  margin: 0 0 12px;
+  font: 700 1rem / 1.3 Manrope, Cairo, sans-serif;
+}
+
+.pulse-person-grid .status-badge {
+  margin: 0 0 12px;
+}
+
+.pulse-person-grid dl,
+.pulse-meta-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.pulse-person-grid dl > div,
+.pulse-meta-list > div {
+  display: grid;
+  gap: 3px;
+}
+
+.pulse-person-grid dt,
+.pulse-meta-list dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pulse-person-grid dd,
+.pulse-meta-list dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+dialog.pulse-person-panel .pulse-track {
+  margin: 4px 0 16px;
+}
+
+dialog.pulse-person-panel .student-detail-actions {
+  padding: 0 24px 22px;
+}
+
+/* Keep legacy portal backdrops (AccountForm, CropDialog) above topbar/bottom nav */
+.detail-backdrop {
+  z-index: 1200;
+}
+
+/* ==========================================================================
+   Toast & Footer
+   ========================================================================== */
+
+.app-shell .page-footer {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.toast-message,
+.identity-toast {
+  z-index: 90;
 }
 
 .mobile-account,
@@ -1815,6 +2615,30 @@ html[data-theme="dark"] #root {
 .account-sheet-backdrop {
   display: none;
 }
+
+/* ==========================================================================
+   Scrollbars WebKit Fallback
+   ========================================================================== */
+
+@supports not (scrollbar-color: auto) {
+  .app-shell .table-scroll::-webkit-scrollbar,
+  .app-shell .analysis-drilldown::-webkit-scrollbar,
+  .app-shell .cohort-level-roster-grid::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .app-shell .table-scroll::-webkit-scrollbar-thumb,
+  .app-shell .analysis-drilldown::-webkit-scrollbar-thumb,
+  .app-shell .cohort-level-roster-grid::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 99px;
+  }
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
 
 @media (min-width: 761px) {
   .mobile-bottom-nav,
@@ -1835,17 +2659,17 @@ html[data-theme="dark"] #root {
   .app-shell .stat-card:nth-child(n + 3),
   .app-shell .manager-metric:nth-child(n + 3),
   .app-shell .mentor-workspace-metrics > article:nth-child(n + 3) {
-    padding-top: 16px;
+    padding-top: 14px;
+    margin-top: 8px;
     border-top: 1px solid var(--line);
   }
 
-  .app-shell .stat-card:nth-child(3),
-  .app-shell .manager-metric:nth-child(3),
-  .app-shell .mentor-workspace-metrics > article:nth-child(3) {
+  .app-shell .stat-card:nth-child(odd),
+  .app-shell .manager-metric:nth-child(odd),
+  .app-shell .mentor-workspace-metrics > article:nth-child(odd) {
     padding-inline-start: 0;
     border-inline-start: 0;
   }
-
 }
 
 @media (max-width: 760px) {
@@ -1854,28 +2678,30 @@ html[data-theme="dark"] #root {
   .app-shell .pulse-split,
   .app-shell .pulse-snippets,
   .app-shell .pulse-you-body,
-  .app-shell .pulse-work {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-
-  .app-shell .pulse-person-grid {
+  .app-shell .pulse-work,
+  .app-shell .pulse-rules-grid {
     grid-template-columns: 1fr;
     gap: 20px;
   }
 
-  .app-shell .pulse-person-grid > section + section {
+  .pulse-person-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 16px 18px 18px;
+  }
+
+  .pulse-person-grid > section + section {
     padding-inline-start: 0;
     padding-top: 16px;
     border-inline-start: 0;
     border-top: 1px solid var(--line);
   }
 
-  .app-shell .pulse-you-side,
-  .app-shell .overview-grid > .overview-card + .overview-card {
+  .app-shell .pulse-you-side {
     padding-inline-start: 0;
-    padding-top: 0;
+    padding-top: 18px;
     border-inline-start: 0;
+    border-top: 1px solid var(--line);
   }
 
   html:has(.app-shell),
@@ -1913,13 +2739,8 @@ html[data-theme="dark"] #root {
     overscroll-behavior: contain;
   }
 
-  .app-shell .detail-backdrop.student-detail-backdrop {
-    justify-content: stretch;
-    align-items: stretch;
-    padding: 0;
-  }
-
-  .app-shell .pulse-person-panel {
+  dialog.pulse-person-panel,
+  dialog.student-detail-panel {
     width: 100%;
     max-width: none;
     height: 100%;
@@ -1961,10 +2782,16 @@ html[data-theme="dark"] #root {
   .content,
   .app-shell .content {
     width: 100%;
-    padding: var(--page-pad) var(--page-pad) calc(var(--bottom-nav-h) + 20px + env(safe-area-inset-bottom));
+    padding: 20px var(--page-pad) calc(var(--bottom-nav-h) + 28px + env(safe-area-inset-bottom));
   }
 
-  .app-shell .pulse-stats {
+  .app-shell .team-mentor-section > header > small {
+    max-width: none;
+    text-align: start;
+  }
+
+  .app-shell .pulse-stats,
+  .app-shell .team-summary-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
@@ -1984,13 +2811,15 @@ html[data-theme="dark"] #root {
 
   .app-shell .stat-card,
   .app-shell .manager-metric,
-  .app-shell .pulse-stat {
+  .app-shell .pulse-stat,
+  .app-shell .team-summary-strip > article {
     padding-inline-end: 12px;
   }
 
   .app-shell .stat-card + .stat-card,
   .app-shell .manager-metric + .manager-metric,
-  .app-shell .pulse-stat + .pulse-stat {
+  .app-shell .pulse-stat + .pulse-stat,
+  .app-shell .team-summary-strip > article + article {
     padding-inline-start: 12px;
   }
 
@@ -2019,19 +2848,19 @@ html[data-theme="dark"] #root {
     min-width: 0;
     min-height: 48px;
     border: 0;
-    border-radius: 0;
+    border-radius: 8px;
     background: transparent;
     color: var(--muted);
   }
 
   .mobile-bottom-nav button.active {
-    background: transparent;
+    background: var(--accent-soft);
     color: var(--text);
   }
 
   .mobile-bottom-nav button > b {
     overflow: visible;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 650;
     letter-spacing: 0.02em;
     white-space: normal;
@@ -2042,10 +2871,15 @@ html[data-theme="dark"] #root {
   .mobile-account {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border-radius: 50%;
+  }
+
+  .mobile-account .profile-avatar {
+    width: 34px;
+    height: 34px;
   }
 
   .account-sheet-backdrop {
@@ -2054,7 +2888,7 @@ html[data-theme="dark"] #root {
     z-index: 75;
     display: block;
     border: 0;
-    background: rgb(8 20 22 / 46%);
+    background: rgb(8 20 22 / 48%);
   }
 
   .account-sheet {
@@ -2070,9 +2904,9 @@ html[data-theme="dark"] #root {
     overflow: hidden;
     padding: 16px;
     border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--bg);
-    box-shadow: none;
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 18px 42px rgb(8 20 22 / 24%);
   }
 
   .account-sheet-user {
@@ -2085,7 +2919,7 @@ html[data-theme="dark"] #root {
 
   .account-sheet-links {
     display: grid;
-    gap: 0;
+    gap: 2px;
     min-height: 0;
     overflow: auto;
   }
@@ -2097,198 +2931,488 @@ html[data-theme="dark"] #root {
     gap: 12px;
     width: 100%;
     min-height: 44px;
-    padding: 0;
+    padding: 0 8px;
     border: 0;
-    border-radius: 0;
+    border-radius: 8px;
     background: transparent;
     color: var(--text);
     text-align: start;
   }
 
+  .account-sheet-links button.active {
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+
   .account-sheet-logout {
     border-top: 1px solid var(--line);
-    color: #c56b63;
+    border-radius: 0;
+    padding-top: 8px;
+    color: var(--danger-ink);
   }
 
   .student-mobile-list {
     display: grid;
+    gap: 10px;
+    padding: 0;
   }
 
-  .table-scroll {
+  .student-mobile-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .table-panel:has(.student-mobile-list) > .table-scroll {
     display: none;
   }
 
-  [dir="rtl"] .pulse-timeline li:not(:last-child)::before {
-    right: 17px;
-    left: auto;
+  .table-panel:not(:has(.student-mobile-list)) > .table-scroll {
+    display: block;
+  }
+
+  .toast-message,
+  .identity-toast {
+    bottom: calc(var(--bottom-nav-h) + 14px + env(safe-area-inset-bottom));
   }
 }
 
-.app-shell .team-mentor-section > header > small {
-  flex: 0 1 16rem;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: end;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 
-.app-shell .team-mentor-card {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
+/* ==========================================================================
+   Sign-In Page (IdentityGate)
+   ========================================================================== */
 
-.app-shell .team-capacity-track {
-  display: block;
-  height: 6px;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.app-shell .team-capacity-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--mint), #78e860);
-}
-
-.app-shell .mentor-picker-option-info > i {
-  display: block;
-  height: 4px;
-  margin-top: 3px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.app-shell .mentor-picker-option-info > i em {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--mint), #78e860);
-}
-
-.app-shell .team-summary-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  margin: 0 0 28px;
-  padding: 16px 0;
-  border-block: 1px solid var(--line);
-}
-
-.app-shell .team-summary-strip article {
-  padding: 0 20px 0 0;
   border: 0;
-  border-radius: 0;
-  background: transparent !important;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
-.app-shell .team-summary-strip article + article {
-  padding-inline-start: 20px;
-  border-inline-start: 1px solid var(--line);
-}
-
-.app-shell .team-assignment-filters button,
-.app-shell .team-assignment-filters button.active {
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-}
-
-.app-shell .team-assignment-filters button.active {
-  border-bottom-color: var(--mint);
-}
-
-.app-shell .project-student-card {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  min-width: 0;
-  padding: 16px 16px 14px;
-}
-
-.app-shell .project-student-meter {
-  margin: 0;
-  height: 5px;
-}
-
-.app-shell .project-completion-details {
-  align-content: start;
-  align-self: start;
-  gap: 12px;
-  margin-top: 0;
-  padding-top: 12px;
-}
-
-.app-shell .project-card-actions {
+.auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
+  flex-direction: column;
+  padding: 0 clamp(20px, 5vw, 72px);
+  background: var(--bg) !important;
+  color: var(--text);
 }
 
-.app-shell .project-completion-toggle {
-  min-height: 40px;
+.auth-page::before,
+.auth-page::after,
+.auth-card::before,
+.auth-submit::after {
+  display: none !important;
+}
+
+.auth-page[aria-busy="true"] {
+  display: grid;
+  place-items: center;
+}
+
+.auth-page :is(a, button, input):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.auth-top {
+  height: 76px;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-brand img {
+  width: 118px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.auth-brand b {
+  font: 800 13px/1 Manrope, Cairo, sans-serif;
+  letter-spacing: 0.16em;
+  color: var(--text);
+}
+
+.auth-brand small {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+.auth-theme-toggle {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.auth-theme-toggle:hover {
+  transform: none;
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--mint) 45%, var(--line));
+  color: var(--text);
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(340px, 430px);
+  align-items: center;
+  gap: clamp(32px, 6vw, 88px);
+  width: min(1120px, 100%);
+  margin: auto;
+  flex: 1;
+  padding: 20px 0 40px;
+}
+
+.auth-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.auth-kicker i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+.auth-story h1 {
+  margin: 18px 0 14px;
+  color: var(--text);
+  font: 800 clamp(2rem, 4.2vw, 3.35rem) / 1.08 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.auth-story > p {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.auth-page .learning-console {
+  box-shadow: 0 18px 40px rgb(8 20 22 / 18%);
+  border-color: color-mix(in srgb, var(--mint) 28%, var(--line));
+}
+
+.auth-page .path-node {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(8 20 22 / 8%);
+  font: 750 10px Manrope, Cairo, sans-serif;
+  letter-spacing: 0.08em;
+}
+
+.auth-page .path-node > span {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.auth-card {
+  position: relative;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+
+.auth-card .eyebrow {
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.auth-card h2 {
+  margin: 6px 0 6px;
+  color: var(--text);
+  font: 750 1.45rem / 1.2 Manrope, Cairo, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.auth-card > p {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 6px;
+}
+
+.auth-field label {
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.auth-field input {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  line-height: 1.35;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.auth-field input:focus {
+  border-color: var(--mint);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.auth-field input:user-invalid {
+  border-color: var(--danger-ink);
+}
+
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap input {
+  padding-inline-end: 48px;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 7px;
   background: transparent;
-  color: #168f79;
-}
-
-.app-shell .project-completion-toggle:hover {
-  transform: none;
-  border-color: transparent;
-  background: transparent;
-  color: #127a66;
-}
-
-.app-shell .project-card-actions .setting-action {
-  margin-inline-start: auto;
-}
-
-html[data-theme="dark"] .app-shell .project-completion-toggle {
-  color: #62d4b6;
-}
-
-html[data-theme="dark"] .app-shell .project-completion-toggle:hover {
-  color: #8ae4cc;
-}
-
-.app-shell .intervention-item .follow-up-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 9px;
   color: var(--muted);
-  font-size: var(--text-xs);
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.app-shell .intervention-item .follow-up-meta b {
-  color: var(--text);
-  font-size: var(--text-xs);
-}
-
-.app-shell .intervention-item .follow-up-meta .follow-up-role {
-  padding: 3px 7px;
-  border-radius: 999px;
+.auth-password-toggle:hover {
   background: var(--soft);
-  color: var(--mint);
-  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+.auth-notice {
+  margin: 0 !important;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger-ink) 40%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--danger-ink) 10%, var(--surface)) !important;
+  color: var(--danger-ink) !important;
+  font-size: 0.8125rem !important;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.auth-notice[role="status"] {
+  border-color: var(--line);
+  background: var(--surface) !important;
+  color: var(--muted) !important;
+}
+
+.auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  margin-top: 2px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--mint);
+  color: #062b25;
+  font-size: 0.9375rem;
+  font-weight: 750;
+  box-shadow: none !important;
+}
+
+.auth-submit:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.auth-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-page[dir="rtl"] .auth-submit svg {
+  transform: scaleX(-1);
+}
+
+.auth-divider {
+  margin: 20px 0 14px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
-.app-shell .intervention-item .follow-up-meta .follow-up-role-redundant {
-  display: none;
+.auth-divider::before,
+.auth-divider::after {
+  background: var(--line);
 }
 
-.app-shell .intervention-item .follow-up-meta time {
-  margin-inline-start: auto;
-  white-space: nowrap;
+.demo-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.demo-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.84375rem;
+  font-weight: 650;
+  text-align: start;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.demo-actions button svg {
+  flex: 0 0 auto;
+  color: var(--accent-ink);
+}
+
+.demo-actions button:hover:not(:disabled) {
+  transform: none;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--mint) 48%, var(--line));
+}
+
+.google-button {
+  min-height: 44px;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-size: 0.875rem;
+  box-shadow: none !important;
+}
+
+.google-button:hover {
+  transform: none;
+  background: var(--soft) !important;
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
+}
+
+.auth-legal {
+  margin: 14px 0 0;
+  text-align: start;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.auth-footer {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 16px 0 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 820px) {
+  .auth-top {
+    height: 64px;
+  }
+
+  .auth-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding: 8px 0 28px;
+  }
+
+  .auth-story {
+    max-width: none;
+  }
+
+  .auth-story h1 {
+    font-size: 1.75rem;
+    margin: 10px 0 6px;
+  }
+
+  .auth-story > p {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .auth-card {
+    padding: 22px 18px;
+  }
+
+  .learning-visual {
+    display: none;
+  }
+
+  .auth-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }
