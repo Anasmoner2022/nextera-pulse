@@ -3,6 +3,7 @@ import { IdentityGate } from './identity';
 import type { PulseSession } from './identity';
 import { sessionFromIdentity } from './identity/fromAcademy';
 import { Dashboard } from './dashboard/Dashboard';
+import { PulseSkeleton } from './dashboard/components';
 import { UNAUTHORIZED_EVENT, demoSessionKey, getCurrentSession, signOutSession, usesLiveApi } from './data/students';
 
 function readDemoSession(): PulseSession | null {
@@ -52,7 +53,7 @@ export default function App() {
     if (live && !preview) void signOutSession();
   };
 
-  if (checking) return <main className="auth-page" aria-busy="true"><p className="auth-notice" role="status">Checking your session…</p></main>;
+  if (checking) return <main className="auth-page" aria-busy="true"><PulseSkeleton label="Checking your session…" variant="auth" /></main>;
   return session
     ? <Dashboard session={session} onSignOut={signOut} onSessionUpdate={signIn} />
     : <IdentityGate lang="en" onSignIn={signIn} />;

@@ -51,7 +51,7 @@ export function MentorWorkspaceView({ mentor, students, accounts, mentors, inter
       <div className="mentor-workspace-permissions"><b>{ar ? 'صلاحيات الحساب' : 'Account permissions'}</b><div>{mentor.permissions.map(permission => <span key={permission}>{permissionLabels[permission] ?? permission}</span>)}{mentor.permissions.length === 0 && <span>{ar ? 'لا توجد صلاحيات مسجلة' : 'No permissions recorded'}</span>}</div></div>
     </section>
     <div className="mentor-workspace-metrics"><article><small>{ar ? 'الطلاب المسندون' : 'Assigned students'}</small><strong>{mentorStudents.length}</strong></article><article><small>{ar ? 'نسبة على المسار' : 'On-track rate'}</small><strong>{rate.value}</strong><span className={`kpi-foot${rate.tone === 'error' ? ' kpi-error' : ''}`} role={rate.tone === 'error' ? 'alert' : undefined}>{rate.foot}</span></article><article><small>{ar ? 'مراقبة' : 'Watch'}</small><strong>{shown(mentorKpi?.measurableCounts.YELLOW)}</strong></article><article><small>{ar ? 'متأخرون' : 'Off pace'}</small><strong>{shown(mentorKpi?.measurableCounts.RED)}</strong></article><article><small>{ar ? 'المتابعات المسجلة' : 'Follow-ups'}</small><strong>{mentorInterventions.length}</strong></article></div>
-    <MentorAnalytics rows={mentorStudents} interventions={mentorInterventions} lang={lang} onSelect={onSelectStudent} comparisonRows={students} accounts={accounts} mentors={mentors} />
+    <MentorAnalytics rows={mentorStudents} interventions={mentorInterventions} lang={lang} onSelect={onSelectStudent} accounts={accounts} mentors={mentors} />
     <section className="table-panel mentor-workspace-roster">
       <div className="table-heading">
         <div>

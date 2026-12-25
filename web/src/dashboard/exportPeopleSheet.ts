@@ -1,5 +1,5 @@
 import type { StudentPaceRow } from "../domain";
-import { getCohortProgress } from "../data/students";
+import { getCohortProgress, progressStudentProjects } from "../data/students";
 import type { ProgressBoard, StaffMember } from "../data/students";
 import type { PulseAccount } from "../identity";
 import { findLinkedStudentAccount } from "../studentAccountLink.js";
@@ -183,7 +183,7 @@ function projectRows(
     students.map((student) => [student.studentId, student]),
   );
   const rows = board.students.flatMap((student) =>
-    board.projects.map((project, index) => {
+    progressStudentProjects(board, student).map((project, index) => {
       const pace = names.get(student.studentId);
       return [
         student.studentId,

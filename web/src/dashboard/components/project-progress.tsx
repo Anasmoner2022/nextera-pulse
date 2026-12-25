@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { Search } from "lucide-react";
+import { SearchIcon } from "../../icons";
 import type { StudentPaceRow } from "../../domain";
-import { getCohortProgress, getStudentProgress, usesLiveApi } from "../../data/students";
+import {
+  getCohortProgress,
+  getStudentProgress,
+  progressStudentDone,
+  progressStudentProjects,
+  usesLiveApi,
+} from "../../data/students";
 import type { ProgressBoard } from "../../data/students";
 import { useSyncStatus } from "../../data/syncStatus";
 import type { PulseAccount } from "../../identity";
@@ -50,7 +55,7 @@ function ProjectBoardFilters({
   return (
     <div className="filter-bar project-progress-filters">
       <label className="search-box">
-        <Search size={16} aria-hidden="true" />
+        <SearchIcon size={16} aria-hidden="true" />
         <input
           value={search}
           onChange={(event) => onSearch(event.target.value)}
@@ -97,12 +102,10 @@ function CompletedProjectDetails({
   studentId,
   projects,
   lang,
-  action,
 }: {
   studentId: number;
   projects: { id: string | number; name: string }[];
   lang: Language;
-  action?: ReactNode;
 }) {
   const ar = lang === "ar";
   const latest = projects[projects.length - 1];
@@ -147,7 +150,71 @@ function CompletedProjectDetails({
           ))}
         </ul>
       )}
-      {action && <div className="project-card-actions">{action}</div>}
+    </div>
+  );
+}
+
+// Match the PM and Mentor checklist box structure for single-student project tracking.
+function StudentProjectChecklist({
+  items,
+  lang,
+}: {
+  items: { id: string | number; name: string; code: string; done: boolean; current: boolean }[];
+  lang: Language;
+}) {
+  const ar = lang === "ar";
+  let latestDoneIndex = -1;
+  items.forEach((item, index) => {
+    if (item.done) latestDoneIndex = index;
+  });
+
+  return (
+    <div className="project-completion-details">
+      <ul
+        className="project-completed-list project-student-checklist"
+        tabIndex={items.length > 5 ? 0 : undefined}
+        aria-label={ar ? "قائمة المشاريع" : "Project checklist"}
+      >
+        {items.map((item, index) => {
+          const isLatestDone = item.done && index === latestDoneIndex;
+          const rowClass = item.done
+            ? "is-done"
+            : item.current
+              ? "is-current"
+              : "is-pending";
+          return (
+            <li key={item.id} className={rowClass}>
+              <span
+                className={`project-completion-check${item.done ? "" : item.current ? " is-current" : " is-pending"}`}
+                aria-hidden="true"
+              >
+                {item.done ? "✓" : item.current ? "•" : ""}
+              </span>
+              <span className="project-checklist-label">
+                <small>
+                  {isLatestDone
+                    ? ar
+                      ? "آخر مشروع مكتمل"
+                      : "Latest completed project"
+                    : item.done
+                      ? ar
+                        ? "مشروع مكتمل"
+                        : "Completed project"
+                      : item.current
+                        ? ar
+                          ? "قيد العمل حاليًا"
+                          : "In progress"
+                        : ar
+                          ? "لم يكتمل"
+                          : "To do"}
+                </small>
+                <b>{item.name}</b>
+              </span>
+              <span className="project-checklist-code">{item.code}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -342,6 +409,8 @@ export function ProjectProgress({
           </details>
           <div
             className="project-student-board"
+            tabIndex={0}
+            role="region"
             aria-label={
               ar ? "إنجاز المشاريع حسب الطالب" : "Project completion by student"
             }
@@ -365,7 +434,17 @@ export function ProjectProgress({
                       {studentInitials(student)}
                     </span>
                     <span className="project-card-identity">
-                      <b>{student.displayName || student.login}</b>
+                      {onSelectStudent ? (
+                        <button
+                          type="button"
+                          className="project-card-name"
+                          onClick={() => onSelectStudent(student)}
+                        >
+                          {student.displayName || student.login}
+                        </button>
+                      ) : (
+                        <b>{student.displayName || student.login}</b>
+                      )}
                       <small>
                         <i style={{ background: mentorColors.get(mentorId) }} />
                         {mentor?.name ?? (ar ? "غير مسند" : "Unassigned")}
@@ -713,34 +792,20 @@ export function ProjectProgress({
             </div>
             <strong>{completionRate}%</strong>
           </div>
-          <div className="project-student-journey">
-            {projects.map((project, index) => {
-              const done = rows[0]
-                ? index < dashboardCompletedCount(rows[0])
-                : false;
-              return (
-                <article
-                  className={`project-journey-step ${done ? "complete" : ""}`}
-                  key={project.id}
-                >
-                  <span className={`project-square ${done ? "complete" : ""}`}>
-                    {done ? "✓" : ""}
-                  </span>
-                  <small>{`0${index + 1}`}</small>
-                  <b>{project.name[lang]}</b>
-                  <span className="project-journey-status">
-                    {done
-                      ? ar
-                        ? "مكتمل"
-                        : "Completed"
-                      : ar
-                        ? "لم يكتمل"
-                        : "To do"}
-                  </span>
-                </article>
-              );
+          <StudentProjectChecklist
+            items={projects.map((project, index) => {
+              const doneCount = rows[0] ? dashboardCompletedCount(rows[0]) : 0;
+              const done = index < doneCount;
+              return {
+                id: project.id,
+                name: project.name[lang],
+                code: `0${index + 1}`,
+                done,
+                current: !done && index === doneCount,
+              };
             })}
-          </div>
+            lang={lang}
+          />
         </>
       )}
     </section>
@@ -789,7 +854,12 @@ function LiveProjectProgress({
 
   useEffect(() => setBoard(null), [studentId]);
 
-  const students = board?.students ?? [];
+  const rowIds = useMemo(() => new Set(rows.map((row) => row.studentId)), [rows]);
+  const students = useMemo(() => {
+    const boardStudents = board?.students ?? [];
+    if (view !== "cohort" || rowIds.size === 0) return boardStudents;
+    return boardStudents.filter((student) => rowIds.has(student.studentId));
+  }, [board, rowIds, view]);
   const projects = board?.projects ?? [];
   const liveProgress = (student: (typeof students)[number]) => {
     const pace = rows.find((row) => row.studentId === student.studentId);
@@ -816,10 +886,18 @@ function LiveProjectProgress({
     if (view !== "cohort") return scoped;
     return scoped.filter((student) => {
       if (!studentMatchesQuery(query, student)) return false;
-      if (projectIndex >= 0 && !student.done[projectIndex]) return false;
+      if (projectIndex >= 0 && board) {
+        const project = projects[projectIndex];
+        if (!project) return false;
+        return progressStudentDone(
+          student,
+          project.id,
+          progressStudentProjects(board, student),
+        );
+      }
       return true;
     });
-  }, [students, studentId, view, query, projectIndex]);
+  }, [students, studentId, view, query, projectIndex, board, projects]);
 
   return (
     <section
@@ -869,7 +947,52 @@ function LiveProjectProgress({
             : "No 01Edu project records have been synced for this cohort yet."}
         </p>
       )}
-      {board && projects.length > 0 && (
+      {board && projects.length > 0 && view === "student" && (() => {
+        const studentRow = visible[0];
+        const progress = studentRow
+          ? liveProgress(studentRow)
+          : { completed: 0, total: projects.length };
+        const percent = progress.total
+          ? Math.round((progress.completed / progress.total) * 100)
+          : 0;
+        const firstPending = studentRow
+          ? projects.findIndex((_, index) => !studentRow.done[index])
+          : -1;
+        return (
+          <>
+            <div className="project-overall-progress">
+              <div>
+                <b>
+                  {progress.completed}/{progress.total}
+                </b>
+                <span>
+                  {ar
+                    ? `${Math.max(0, progress.total - progress.completed)} مشروع متبقي`
+                    : `${Math.max(0, progress.total - progress.completed)} projects remaining`}
+                </span>
+              </div>
+              <div className="project-overall-track">
+                <i style={{ width: `${percent}%` }} />
+              </div>
+              <strong>{percent}%</strong>
+            </div>
+            <StudentProjectChecklist
+              items={projects.map((project, index) => {
+                const done = Boolean(studentRow?.done[index]);
+                return {
+                  id: project.id,
+                  name: project.name,
+                  code: `P${index + 1}`,
+                  done,
+                  current: !done && index === firstPending,
+                };
+              })}
+              lang={lang}
+            />
+          </>
+        );
+      })()}
+      {board && projects.length > 0 && view === "cohort" && (
         <>
           <div className="project-overall-progress">
             <div>
@@ -897,18 +1020,18 @@ function LiveProjectProgress({
               ))}
             </div>
           </details>
-          {view === "cohort" && (
-            <ProjectBoardFilters
-              search={search}
-              onSearch={setSearch}
-              projectId={projectId}
-              onProjectId={setProjectId}
-              projects={projects}
-              lang={lang}
-            />
-          )}
+          <ProjectBoardFilters
+            search={search}
+            onSearch={setSearch}
+            projectId={projectId}
+            onProjectId={setProjectId}
+            projects={projects}
+            lang={lang}
+          />
           <div
             className="project-student-board"
+            tabIndex={0}
+            role="region"
             aria-label={ar ? "إنجاز المشاريع حسب الطالب" : "Project completion by student"}
           >
             {visible.length === 0 && (
@@ -937,7 +1060,17 @@ function LiveProjectProgress({
                       {studentInitials(student)}
                     </span>
                     <span className="project-card-identity">
-                      <b>{student.displayName || student.login}</b>
+                      {pace && onSelectStudent ? (
+                        <button
+                          type="button"
+                          className="project-card-name"
+                          onClick={() => onSelectStudent(pace)}
+                        >
+                          {student.displayName || student.login}
+                        </button>
+                      ) : (
+                        <b>{student.displayName || student.login}</b>
+                      )}
                       <small>
                         {mentorName
                           ? ar
@@ -958,44 +1091,13 @@ function LiveProjectProgress({
                   <div className="project-student-meter">
                     <i style={{ width: `${percent}%` }} />
                   </div>
-                  {view === "cohort" ? (
-                    <CompletedProjectDetails
-                      studentId={student.studentId}
-                      projects={projects
-                        .filter((_, index) => student.done[index])
-                        .map((project) => ({ id: project.id, name: project.name }))}
-                      lang={lang}
-                      action={
-                        pace && onSelectStudent ? (
-                          <button
-                            type="button"
-                            className="setting-action"
-                            onClick={() => onSelectStudent(pace)}
-                          >
-                            {ar ? "فتح السجل" : "Open record"}
-                          </button>
-                        ) : null
-                      }
-                    />
-                  ) : (
-                    <div className="project-card-steps">
-                      {projects.map((project, index) => {
-                        const complete = student.done[index];
-                        return (
-                          <div
-                            className="project-step"
-                            key={project.id}
-                            title={`${project.name}: ${complete ? (ar ? "مكتمل" : "Done") : (ar ? "غير مكتمل" : "Not done")}`}
-                          >
-                            <span className={`project-square ${complete ? "complete" : ""}`}>
-                              {complete ? "✓" : ""}
-                            </span>
-                            <small>{`P${index + 1}`}</small>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <CompletedProjectDetails
+                    studentId={student.studentId}
+                    projects={(board ? progressStudentProjects(board, student) : projects)
+                      .filter((_, index) => student.done[index])
+                      .map((project) => ({ id: project.id, name: project.name }))}
+                    lang={lang}
+                  />
                 </article>
               );
             })}

@@ -1,25 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import {
-  Bell,
-  CircleAlert,
-  ClipboardList,
-  Download,
-  LayoutDashboard,
-  Layers3,
-  LogOut,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pause,
-  Search,
-  Settings as SettingsIcon,
-  Sun,
-  TrendingUp,
-  UsersRound,
-  UserRoundPlus,
-  ContactRound,
-} from "lucide-react";
+  AlertIcon,
+  BellIcon,
+  CohortIcon,
+  DownloadIcon,
+  HomeIcon,
+  ManageIcon,
+  MentorsIcon,
+  MoonIcon,
+  NotesIcon,
+  PathIcon,
+  PauseIcon,
+  PeersIcon,
+  ProjectIcon,
+  SearchIcon,
+  SettingsIcon,
+  SidebarCloseIcon,
+  SidebarOpenIcon,
+  SignOutIcon,
+  SunIcon,
+  TrendIcon,
+  PaceRulesIcon,
+} from "../icons";
 import {
   assignMentor,
   createFollowUp,
@@ -61,6 +64,7 @@ import {
   NoAccess,
   OverviewPanel,
   OverviewSectionTabs,
+  PulseSkeleton,
   ProjectProgress,
   SettingRow,
   Stat,
@@ -87,6 +91,7 @@ import {
 import type { Intervention, Language, Section } from "./config";
 import { downloadPeopleSheet } from "./exportPeopleSheet";
 import { useOnTrackKpis } from "./onTrack";
+import { withThemeWipe, withViewTransition } from "../viewTransition";
 import "./student-profile-insights.css";
 
 function followUpRoleName(role: string | undefined, ar: boolean) {
@@ -147,7 +152,8 @@ export function Dashboard({
   const [month, setMonth] = useState("ALL");
   const [sourceStatus, setSourceStatus] = useState("ALL");
   const [cohortFilter, setCohortFilter] = useState("ALL");
-  const [xpSort, setXpSort] = useState<"none" | "desc" | "asc">("none");
+  const [sortKey, setSortKey] = useState<"none" | "month" | "level" | "xp">("none");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [pageSize, setPageSize] = useState(25);
   const [studentPage, setStudentPage] = useState(1);
   const [exportingSheet, setExportingSheet] = useState(false);
@@ -570,12 +576,16 @@ export function Dashboard({
       (student) => student.studentId === item.studentId,
     ),
   );
-  // Follow-ups page: program manager sees every note; mentors see only notes they submitted.
+  // Follow-ups page: program manager sees every note; mentors see notes for
+  // their assigned students, including notes a program manager sent.
   const followUpFeed = isManager
     ? interventions
     : session.role === "mentor"
-      ? interventions.filter((item) =>
-          isFollowUpAuthor(item, session.id, session.name),
+      ? interventions.filter(
+          (item) =>
+            visibleInterventionRows.some(
+              (student) => student.studentId === item.studentId,
+            ) || isFollowUpAuthor(item, session.id, session.name),
         )
       : [];
   const canDeleteFollowUp = (item: Intervention) =>
@@ -647,16 +657,29 @@ export function Dashboard({
         (sourceStatus === "ALL" || String(s.sourceStatus) === sourceStatus) &&
         (cohortFilter === "ALL" || String(s.cohortId ?? "") === cohortFilter),
     );
-    if (xpSort === "none") return rows;
-    const direction = xpSort === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => ((a.xp ?? 0) - (b.xp ?? 0)) * direction);
-  }, [visibleRows, search, status, month, sourceStatus, cohortFilter, xpSort]);
+    if (sortKey === "none") return rows;
+    const direction = sortDir === "asc" ? 1 : -1;
+    const value = (student: StudentPaceRow) =>
+      sortKey === "month"
+        ? student.curriculumMonth
+        : sortKey === "level"
+          ? student.actualLevel
+          : (student.xp ?? 0);
+    return [...rows].sort((a, b) => (value(a) - value(b)) * direction);
+  }, [visibleRows, search, status, month, sourceStatus, cohortFilter, sortKey, sortDir]);
   const studentPageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageRows = filtered.slice((studentPage - 1) * pageSize, studentPage * pageSize);
-  useEffect(() => { setStudentPage(1); }, [search, status, month, sourceStatus, cohortFilter, xpSort, pageSize]);
+  useEffect(() => { setStudentPage(1); }, [search, status, month, sourceStatus, cohortFilter, sortKey, sortDir, pageSize]);
   const activeKpiRows = visibleRows.filter(isInActiveKpiPopulation);
+  const overviewStatRows =
+    session.role === "mentor" && section === "overview"
+      ? assignedRows
+      : session.role === "mentor" && section === "cohort"
+        ? learnerRows
+        : visibleRows;
+  const overviewStatKpis = overviewStatRows.filter(isInActiveKpiPopulation);
   const count = (keys: PaceStatus[]) =>
-    activeKpiRows.filter((s) => keys.includes(s.paceStatus)).length;
+    overviewStatKpis.filter((s) => keys.includes(s.paceStatus)).length;
   const needsAttention = activeKpiRows.filter(
     (s) => s.paceStatus === "YELLOW" || s.paceStatus === "RED",
   );
@@ -723,16 +746,21 @@ export function Dashboard({
       openStudentIntervention(row);
     }
   };
-  const nav = (next: Section) => {
-    setSection(next);
-    if (next !== "team") setViewedMentorId(null);
-    setNotificationsOpen(false);
-    setAccountSheetOpen(false);
+  const nav = (next: Section, tab?: string) => {
+    withViewTransition(() => {
+      if (tab !== undefined) setOverviewTab(tab);
+      setSection(next);
+      if (next !== "team") setViewedMentorId(null);
+      setNotificationsOpen(false);
+      setAccountSheetOpen(false);
+    });
   };
   const openMentorWorkspace = (mentor: PulseAccount) => {
-    setViewedMentorId(mentor.id);
-    setSection("team");
-    setNotificationsOpen(false);
+    withViewTransition(() => {
+      setViewedMentorId(mentor.id);
+      setSection("team");
+      setNotificationsOpen(false);
+    });
   };
   const beginActingAsMentor = (mentor: PulseAccount) => {
     const { passwordHash: _passwordHash, ...mentorSession } = mentor;
@@ -1368,13 +1396,17 @@ export function Dashboard({
               ? rtl
                 ? "شكل المجموعة"
                 : "Cohort shape"
+          : section === "cohort"
+            ? rtl
+              ? "صورة أوضح عن تقدم المجموعة"
+              : "A closer look at the full cohort"
           : section === "team" && viewedMentor
           ? viewedMentor.name
           : section === "member-profile"
             ? viewedProfile.name
             : section === "accounts"
               ? t.accounts
-              : t[section as Exclude<Section, "who-needs" | "pace-rules" | "cohort-shape" | "member-profile">];
+              : t[section as Exclude<Section, "who-needs" | "pace-rules" | "cohort-shape" | "cohort" | "member-profile">];
   const pageSubtitle = studentOverview
     ? rtl
       ? "تابع مستواك ونشاطك ومتابعات فريقك من مكان واحد."
@@ -1424,32 +1456,28 @@ export function Dashboard({
               : "STUDENT WORKSPACE";
   const can = (key: AccessKey) =>
     isManager || session.permissions.includes(key);
-  const sidebarCohortName = (data?.cohortName ?? "Coding Cohort")
-    .replace(/\d+/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
   const overviewSidebarItems =
     session.role === "student"
       ? [
-          { id: "home", icon: <LayoutDashboard size={16} />, label: rtl ? "الرئيسية" : "Home" },
-          { id: "peers", icon: <UsersRound size={16} />, label: rtl ? "الزملاء" : "Peers" },
-          { id: "projects", icon: <ClipboardList size={16} />, label: rtl ? "المشروع" : "Project" },
-          { id: "path", icon: <Layers3 size={16} />, label: rtl ? "المسار" : "Path" },
-          { id: "followups", icon: <ClipboardList size={16} />, label: rtl ? "الملاحظات" : "Notes" },
+          { id: "home", icon: <HomeIcon size={16} />, label: rtl ? "الرئيسية" : "Home" },
+          { id: "peers", icon: <PeersIcon size={16} />, label: rtl ? "الزملاء" : "Peers" },
+          { id: "projects", icon: <ProjectIcon size={16} />, label: rtl ? "المشروع" : "Project" },
+          { id: "path", icon: <PathIcon size={16} />, label: rtl ? "المسار" : "Path" },
+          { id: "followups", icon: <NotesIcon size={16} />, label: rtl ? "الملاحظات" : "Notes" },
         ]
       : isManager || can("viewCohort")
         ? [
             {
               id: "summary",
-              icon: <LayoutDashboard size={16} />,
+              icon: <HomeIcon size={16} />,
               label: rtl ? "ملخص الكوهورت" : "Cohort snapshot",
             },
             {
               id: "learning",
-              icon: <UsersRound size={16} />,
+              icon: <PeersIcon size={16} />,
               label: rtl ? "تحليلات الطلاب" : "Student analytics",
             },
-            { id: "projects", icon: <ClipboardList size={16} />, label: rtl ? "المشاريع" : "Projects" },
+            { id: "projects", icon: <NotesIcon size={16} />, label: rtl ? "المشاريع" : "Projects" },
           ]
         : [];
 
@@ -1460,27 +1488,25 @@ export function Dashboard({
           label: item.label,
           icon: item.icon,
           active: section === "overview" && overviewTab === item.id,
-          action: () => {
-            setOverviewTab(item.id);
-            nav("overview");
-          },
+          action: () => nav("overview", item.id),
         }))
       : session.role === "mentor"
       ? [
-          { id: "overview", label: t.overview, icon: <LayoutDashboard size={18} />, active: section === "overview", action: () => nav("overview") },
-          { id: "who-needs", label: rtl ? "من يحتاجك" : "Who needs you", icon: <CircleAlert size={18} />, active: section === "who-needs", action: () => nav("who-needs") },
-          { id: "students", label: t.students, icon: <UsersRound size={18} />, active: section === "students", action: () => nav("students") },
-          { id: "interventions", label: t.interventions, icon: <ClipboardList size={18} />, active: section === "interventions", action: () => nav("interventions") },
-          { id: "manage", label: t.manage, icon: <UserRoundPlus size={18} />, active: section === "manage", action: () => nav("manage") },
+          { id: "overview", label: t.overview, icon: <HomeIcon size={18} />, active: section === "overview", action: () => nav("overview") },
+          { id: "cohort", label: rtl ? "المجموعة" : "Cohort", icon: <CohortIcon size={18} />, active: section === "cohort", action: () => nav("cohort") },
+          { id: "who-needs", label: rtl ? "من يحتاجك" : "Who needs you", icon: <AlertIcon size={18} />, active: section === "who-needs", action: () => nav("who-needs") },
+          { id: "students", label: t.students, icon: <PeersIcon size={18} />, active: section === "students", action: () => nav("students") },
+          { id: "interventions", label: t.interventions, icon: <NotesIcon size={18} />, active: section === "interventions", action: () => nav("interventions") },
+          { id: "manage", label: t.manage, icon: <ManageIcon size={18} />, active: section === "manage", action: () => nav("manage") },
           { id: "settings", label: t.settings, icon: <SettingsIcon size={18} />, active: section === "settings", action: () => nav("settings") },
         ]
       : [
-          { id: "overview", label: t.overview, icon: <LayoutDashboard size={18} />, active: section === "overview", action: () => nav("overview") },
-          { id: "students", label: t.students, icon: <UsersRound size={18} />, active: section === "students", action: () => nav("students") },
-          { id: "team", label: rtl ? "المنتورز" : "Mentors", icon: <ContactRound size={18} />, active: section === "team", action: () => nav("team") },
-          { id: "interventions", label: t.interventions, icon: <ClipboardList size={18} />, active: section === "interventions", action: () => nav("interventions") },
-          { id: "pace-rules", label: rtl ? "قواعد التقدم" : "Pace rules", icon: <Layers3 size={18} />, active: section === "pace-rules", action: () => nav("pace-rules") },
-          { id: "cohort-shape", label: rtl ? "شكل المجموعة" : "Cohort shape", icon: <LayoutDashboard size={18} />, active: section === "cohort-shape", action: () => nav("cohort-shape") },
+          { id: "overview", label: t.overview, icon: <HomeIcon size={18} />, active: section === "overview", action: () => nav("overview") },
+          { id: "students", label: t.students, icon: <PeersIcon size={18} />, active: section === "students", action: () => nav("students") },
+          { id: "team", label: rtl ? "المنتورز" : "Mentors", icon: <MentorsIcon size={18} />, active: section === "team", action: () => nav("team") },
+          { id: "interventions", label: t.interventions, icon: <NotesIcon size={18} />, active: section === "interventions", action: () => nav("interventions") },
+          { id: "pace-rules", label: rtl ? "قواعد التقدم" : "Pace rules", icon: <PaceRulesIcon size={18} />, active: section === "pace-rules", action: () => nav("pace-rules") },
+          { id: "cohort-shape", label: rtl ? "شكل المجموعة" : "Cohort shape", icon: <HomeIcon size={18} />, active: section === "cohort-shape", action: () => nav("cohort-shape") },
         ];
   const bottomPages = mobilePages.slice(0, 3);
   const roleLabel =
@@ -1504,10 +1530,7 @@ export function Dashboard({
         <div className="sidebar-head">
           <button
             className="brand brand-button"
-            onClick={() => {
-              if (session.role === "student") setOverviewTab("home");
-              nav("overview");
-            }}
+            onClick={() => nav("overview", session.role === "student" ? "home" : undefined)}
             aria-label="Nextera Pulse home"
           >
             <img
@@ -1538,11 +1561,10 @@ export function Dashboard({
         </div>
         <div className="cohort-card">
           <span className="cohort-icon" aria-hidden="true">
-            <Layers3 size={18} aria-hidden="true" />
+            <CohortIcon size={18} aria-hidden="true" />
           </span>
           <span>
             <small>{t.cohort}</small>
-            <b>{sidebarCohortName}</b>
           </span>
         </div>
         <nav className="nav-list" aria-label="Main navigation">
@@ -1553,31 +1575,29 @@ export function Dashboard({
                   icon={item.icon}
                   label={item.label}
                   active={section === "overview" && overviewTab === item.id}
-                  onClick={() => {
-                    setOverviewTab(item.id);
-                    nav("overview");
-                  }}
+                  onClick={() => nav("overview", item.id)}
                 />
               ))
             : session.role === "mentor"
               ? (
                 <>
-                  <NavItem icon={<LayoutDashboard size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
-                  <NavItem icon={<CircleAlert size={18} />} label={rtl ? "من يحتاجك" : "Who needs you"} active={section === "who-needs"} onClick={() => nav("who-needs")} />
-                  <NavItem icon={<UsersRound size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
-                  <NavItem icon={<ClipboardList size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
-                  <NavItem icon={<UserRoundPlus size={18} />} label={t.manage} active={section === "manage"} onClick={() => nav("manage")} />
+                  <NavItem icon={<HomeIcon size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
+                  <NavItem icon={<CohortIcon size={18} />} label={rtl ? "المجموعة" : "Cohort"} active={section === "cohort"} onClick={() => nav("cohort")} />
+                  <NavItem icon={<AlertIcon size={18} />} label={rtl ? "من يحتاجك" : "Who needs you"} active={section === "who-needs"} onClick={() => nav("who-needs")} />
+                  <NavItem icon={<PeersIcon size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
+                  <NavItem icon={<NotesIcon size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
+                  <NavItem icon={<ManageIcon size={18} />} label={t.manage} active={section === "manage"} onClick={() => nav("manage")} />
                   <NavItem icon={<SettingsIcon size={18} />} label={t.settings} active={section === "settings"} onClick={() => nav("settings")} />
                 </>
               )
               : (
                 <>
-                  <NavItem icon={<LayoutDashboard size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
-                  <NavItem icon={<UsersRound size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
-                  <NavItem icon={<ContactRound size={18} />} label={rtl ? "المنتورز" : "Mentors"} active={section === "team"} onClick={() => nav("team")} />
-                  <NavItem icon={<ClipboardList size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
-                  <NavItem icon={<Layers3 size={18} />} label={rtl ? "قواعد التقدم" : "Pace rules"} active={section === "pace-rules"} onClick={() => nav("pace-rules")} />
-                  <NavItem icon={<LayoutDashboard size={18} />} label={rtl ? "شكل المجموعة" : "Cohort shape"} active={section === "cohort-shape"} onClick={() => nav("cohort-shape")} />
+                  <NavItem icon={<HomeIcon size={18} />} label={t.overview} active={section === "overview"} onClick={() => nav("overview")} />
+                  <NavItem icon={<PeersIcon size={18} />} label={t.students} active={section === "students"} onClick={() => nav("students")} />
+                  <NavItem icon={<MentorsIcon size={18} />} label={rtl ? "المنتورز" : "Mentors"} active={section === "team"} onClick={() => nav("team")} />
+                  <NavItem icon={<NotesIcon size={18} />} label={t.interventions} active={section === "interventions"} onClick={() => nav("interventions")} />
+                  <NavItem icon={<PaceRulesIcon size={18} />} label={rtl ? "قواعد التقدم" : "Pace rules"} active={section === "pace-rules"} onClick={() => nav("pace-rules")} />
+                  <NavItem icon={<HomeIcon size={18} />} label={rtl ? "شكل المجموعة" : "Cohort shape"} active={section === "cohort-shape"} onClick={() => nav("cohort-shape")} />
                 </>
               )}
         </nav>
@@ -1601,7 +1621,7 @@ export function Dashboard({
               aria-label={rtl ? "تسجيل الخروج" : "Sign out"}
               title={rtl ? "تسجيل الخروج" : "Sign out"}
             >
-              <LogOut size={16} aria-hidden="true" />
+              <SignOutIcon size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1616,7 +1636,7 @@ export function Dashboard({
             aria-label={sidebarHidden ? "Show navigation" : "Hide navigation"}
             title={sidebarHidden ? "Show navigation" : "Hide navigation"}
           >
-            {sidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            {sidebarHidden ? <SidebarOpenIcon size={20} /> : <SidebarCloseIcon size={20} />}
           </button>
           <div className="breadcrumb">
             <span className="breadcrumb-role">
@@ -1645,14 +1665,17 @@ export function Dashboard({
             </button>
             <button
               className="icon-button theme-toggle"
-              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              onClick={(event) => {
+                const next = theme === "light" ? "dark" : "light";
+                withThemeWipe(event, next, () => setTheme(next));
+              }}
               aria-label={
                 theme === "light"
                   ? "Switch to dark mode"
                   : "Switch to light mode"
               }
             >
-              {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+              {theme === "light" ? <MoonIcon size={18} /> : <SunIcon size={18} />}
             </button>
             <div className="notification-wrap" ref={notificationWrap}>
               <button
@@ -1665,7 +1688,7 @@ export function Dashboard({
                 aria-expanded={notificationsOpen}
                 onClick={() => setNotificationsOpen((open) => !open)}
               >
-                <Bell size={19} aria-hidden="true" />
+                <BellIcon size={19} aria-hidden="true" />
                 {unreadNotificationCount > 0 && (
                   <span className="notification-count" aria-hidden="true">
                     {unreadNotificationCount > 99
@@ -1763,23 +1786,24 @@ export function Dashboard({
             </div>
           </div>
 
-          {(!isManager || section !== "overview") &&
+          {data &&
+            (!isManager || section !== "overview") &&
             (isManager || (session.role === "mentor" && can("viewCohort"))) &&
-            (section === "overview" || section === "students") && (
+            (section === "overview" || section === "students" || section === "cohort") && (
               <div className="stats-grid">
                 <Stat
-                  icon={<UsersRound size={18} />}
+                  icon={<PeersIcon size={18} />}
                   label={rtl ? "طلاب ضمن مؤشرات النشاط" : "Active KPI students"}
-                  value={activeKpiRows.length}
+                  value={overviewStatKpis.length}
                   foot={
                     rtl
-                      ? `من ${visibleRows.length} سجلًا ظاهرًا`
-                      : `of ${visibleRows.length} visible records`
+                      ? `من ${overviewStatRows.length} سجلًا ظاهرًا`
+                      : `of ${overviewStatRows.length} visible records`
                   }
                   color="mint"
                 />
                 <Stat
-                  icon={<TrendingUp size={18} />}
+                  icon={<TrendIcon size={18} />}
                   label={t.on}
                   value={count(["GREEN"])}
                   foot={
@@ -1790,7 +1814,7 @@ export function Dashboard({
                   color="green"
                 />
                 <Stat
-                  icon={<CircleAlert size={18} />}
+                  icon={<AlertIcon size={18} />}
                   label={t.attention}
                   value={count(["YELLOW", "RED"])}
                   foot={
@@ -1801,10 +1825,10 @@ export function Dashboard({
                   color="amber"
                 />
                 <Stat
-                  icon={<Pause size={18} />}
+                  icon={<PauseIcon size={18} />}
                   label={t.paused}
                   value={
-                    visibleRows.filter((s) => s.paceStatus === "PAUSED").length
+                    overviewStatRows.filter((s) => s.paceStatus === "PAUSED").length
                   }
                   foot={
                     rtl
@@ -1816,12 +1840,18 @@ export function Dashboard({
               </div>
             )}
 
+          {!data && !error && section !== "students" && section !== "settings" && (
+            <PulseSkeleton label={t.loading} variant="page" />
+          )}
+
+          {(data || error || section === "students" || section === "settings") && (
+          <>
           {section === "overview" && isManager && (
             <div className="manager-dashboard-sections">
               <OverviewSectionTabs
                 label={rtl ? "أقسام النظرة العامة" : "Overview sections"}
                 active={overviewTab}
-                onChange={setOverviewTab}
+                onChange={(id) => withViewTransition(() => setOverviewTab(id))}
                 items={overviewSidebarItems}
               />
               {overviewTab === "summary" && (
@@ -1859,7 +1889,7 @@ export function Dashboard({
               )}
               {overviewTab === "projects" && (
                 <ProjectProgress
-                  rows={rows}
+                  rows={learnerRows}
                   accounts={accounts}
                   mentors={mentorAccounts}
                   lang={lang}
@@ -1892,7 +1922,7 @@ export function Dashboard({
                 viewer={session}
                 onOpenProfile={openInterventionAuthor}
                 activeTab={overviewTab}
-                onActiveTabChange={setOverviewTab}
+                onActiveTabChange={(id) => withViewTransition(() => setOverviewTab(id))}
                 onSelectStudent={setSelectedStudent}
               />
             ) : (
@@ -1901,15 +1931,73 @@ export function Dashboard({
           {section === "overview" &&
             session.role === "mentor" &&
             (can("viewProgress") ? (
-              <MentorHome
-                rows={learnerRows}
-                assignedLogins={myAssignedLogins}
-                lang={lang}
-                onSelect={setSelectedStudent}
-                onViewAll={() => nav("who-needs")}
-                mentors={mentorAccounts}
-                onOpenMentor={openMentorWorkspace}
-              />
+              <div className="mentor-dashboard-sections">
+                <MentorAnalytics
+                  rows={assignedRows}
+                  interventions={visibleInterventions}
+                  lang={lang}
+                  onSelect={setSelectedStudent}
+                  scope="assigned"
+                  accounts={accounts}
+                  mentors={mentorAccounts}
+                  includeProjects={false}
+                />
+                <MentorHome
+                  rows={learnerRows}
+                  assignedLogins={myAssignedLogins}
+                  lang={lang}
+                  onSelect={setSelectedStudent}
+                  onViewAll={() => nav("who-needs")}
+                  showPulseStats={false}
+                  panel="conversation"
+                />
+                <ProjectProgress
+                  rows={assignedRows}
+                  accounts={accounts}
+                  mentors={mentorAccounts}
+                  lang={lang}
+                  view="cohort"
+                  onSelectStudent={setSelectedStudent}
+                />
+                <MentorHome
+                  rows={learnerRows}
+                  assignedLogins={myAssignedLogins}
+                  lang={lang}
+                  onSelect={setSelectedStudent}
+                  onViewAll={() => nav("who-needs")}
+                  mentors={mentorAccounts}
+                  onOpenMentor={openMentorWorkspace}
+                  showPulseStats={false}
+                  panel="workspaces"
+                />
+              </div>
+            ) : (
+              <NoAccess lang={lang} />
+            ))}
+          {section === "cohort" &&
+            session.role === "mentor" &&
+            (can("viewProgress") ? (
+              <div className="mentor-dashboard-sections">
+                <MentorAnalytics
+                  rows={learnerRows}
+                  interventions={interventions}
+                  lang={lang}
+                  onSelect={setSelectedStudent}
+                  scope="program"
+                  accounts={accounts}
+                  mentors={mentorAccounts}
+                  includeProjects={false}
+                  includeFollowUps={false}
+                />
+                <ProjectProgress
+                  rows={learnerRows}
+                  accounts={accounts}
+                  mentors={mentorAccounts}
+                  lang={lang}
+                  view="cohort"
+                  onSelectStudent={setSelectedStudent}
+                />
+              </div>
             ) : (
               <NoAccess lang={lang} />
             ))}
@@ -1975,7 +2063,7 @@ export function Dashboard({
                           .finally(() => setExportingSheet(false));
                       }}
                     >
-                      <Download size={15} aria-hidden="true" />
+                      <DownloadIcon size={15} aria-hidden="true" />
                       {exportingSheet ? "Preparing sheet…" : "Download sheet"}
                     </button>
                     <span className="cohort-pill">
@@ -1996,7 +2084,7 @@ export function Dashboard({
                     </div>
                   )}
                   <label className="search-box">
-                    <Search size={16} aria-hidden="true" />
+                    <SearchIcon size={16} aria-hidden="true" />
                     <input
                       ref={searchInput}
                       value={search}
@@ -2059,15 +2147,31 @@ export function Dashboard({
                       <option key={id} value={id}>{name}</option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    className={`sort-toggle${xpSort === "none" ? "" : " active"}`}
-                    aria-pressed={xpSort !== "none"}
-                    onClick={() => setXpSort((current) => current === "none" ? "desc" : current === "desc" ? "asc" : "none")}
+                  <select
+                    className={`sort-toggle${sortKey === "none" ? "" : " active"}`}
+                    value={sortKey === "none" ? "none" : `${sortKey}-${sortDir}`}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (next === "none") {
+                        setSortKey("none");
+                        setSortDir("desc");
+                        return;
+                      }
+                      const [key, dir] = next.split("-") as ["month" | "level" | "xp", "asc" | "desc"];
+                      setSortKey(key);
+                      setSortDir(dir);
+                    }}
+                    aria-label={rtl ? "ترتيب حسب" : "Sort by"}
                   >
-                    {xpSort === "desc" ? "XP ↓" : xpSort === "asc" ? "XP ↑" : "Sort by XP"}
-                  </button>
-                  {(search || status !== "ALL" || month !== "ALL" || sourceStatus !== "ALL" || cohortFilter !== "ALL" || xpSort !== "none") && (
+                    <option value="none">{rtl ? "ترتيب حسب" : "Sort by"}</option>
+                    <option value="month-asc">{`${t.month} ↑`}</option>
+                    <option value="month-desc">{`${t.month} ↓`}</option>
+                    <option value="level-asc">{`${t.level} ↑`}</option>
+                    <option value="level-desc">{`${t.level} ↓`}</option>
+                    <option value="xp-asc">XP ↑</option>
+                    <option value="xp-desc">XP ↓</option>
+                  </select>
+                  {(search || status !== "ALL" || month !== "ALL" || sourceStatus !== "ALL" || cohortFilter !== "ALL" || sortKey !== "none") && (
                     <button
                       className="clear-filters"
                       onClick={() => {
@@ -2076,7 +2180,8 @@ export function Dashboard({
                         setMonth("ALL");
                         setSourceStatus("ALL");
                         setCohortFilter("ALL");
-                        setXpSort("none");
+                        setSortKey("none");
+                        setSortDir("desc");
                       }}
                     >
                       {t.clear}
@@ -2098,24 +2203,75 @@ export function Dashboard({
                     </button>
                   </div>
                 ) : !data ? (
-                  <div className="state-card">
-                    <div className="spinner" />
-                    <p>{t.loading}</p>
-                  </div>
+                  <PulseSkeleton label={t.loading} variant="table" />
                 ) : (
                   <div className="table-scroll" tabIndex={0} role="region" aria-label={t.students}>
                     <table>
                       <thead>
                         <tr>
                           <th>{t.student}</th>
-                          <th>{t.month}</th>
-                          <th>{t.level}</th>
+                          <th aria-sort={sortKey === "month" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                            <button
+                              type="button"
+                              className={`table-sort${sortKey === "month" ? " active" : ""}`}
+                              onClick={() => {
+                                if (sortKey !== "month") {
+                                  setSortKey("month");
+                                  setSortDir("asc");
+                                } else if (sortDir === "asc") {
+                                  setSortDir("desc");
+                                } else {
+                                  setSortKey("none");
+                                }
+                              }}
+                            >
+                              {t.month}
+                              {sortKey === "month" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                            </button>
+                          </th>
+                          <th aria-sort={sortKey === "level" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                            <button
+                              type="button"
+                              className={`table-sort${sortKey === "level" ? " active" : ""}`}
+                              onClick={() => {
+                                if (sortKey !== "level") {
+                                  setSortKey("level");
+                                  setSortDir("asc");
+                                } else if (sortDir === "asc") {
+                                  setSortDir("desc");
+                                } else {
+                                  setSortKey("none");
+                                }
+                              }}
+                            >
+                              {t.level}
+                              {sortKey === "level" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                            </button>
+                          </th>
                           <th>{t.target}</th>
                           <th>{t.gap}</th>
                           <th>{t.status}</th>
                           <th>01Edu status</th>
                           <th>{rtl ? "الدفعة" : "Cohort"}</th>
-                          <th>XP</th>
+                          <th aria-sort={sortKey === "xp" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                            <button
+                              type="button"
+                              className={`table-sort${sortKey === "xp" ? " active" : ""}`}
+                              onClick={() => {
+                                if (sortKey !== "xp") {
+                                  setSortKey("xp");
+                                  setSortDir("desc");
+                                } else if (sortDir === "desc") {
+                                  setSortDir("asc");
+                                } else {
+                                  setSortKey("none");
+                                }
+                              }}
+                            >
+                              XP
+                              {sortKey === "xp" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                            </button>
+                          </th>
                           <th />
                         </tr>
                       </thead>
@@ -2133,7 +2289,7 @@ export function Dashboard({
                           <tr>
                             <td colSpan={10}>
                               <div className="empty-state">
-                                <span>⌕</span>
+                                <span><SearchIcon size={18} /></span>
                                 <b>{t.empty}</b>
                                 {(search ||
                                   status !== "ALL" ||
@@ -2147,7 +2303,8 @@ export function Dashboard({
                                       setMonth("ALL");
                                       setSourceStatus("ALL");
                                       setCohortFilter("ALL");
-                                      setXpSort("none");
+                                      setSortKey("none");
+                                      setSortDir("desc");
                                     }}
                                   >
                                     {t.clear}
@@ -2433,7 +2590,7 @@ export function Dashboard({
             (viewedMentor ? (
               <MentorWorkspaceView
                 mentor={viewedMentor}
-                students={rows}
+                students={learnerRows}
                 accounts={accounts}
                 mentors={mentorAccounts}
                 interventions={interventions}
@@ -2465,14 +2622,17 @@ export function Dashboard({
             (viewedMentor ? (
               <MentorWorkspaceView
                 mentor={viewedMentor}
-                students={rows}
+                students={learnerRows}
                 accounts={accounts}
                 mentors={mentorAccounts}
                 interventions={interventions}
                 lang={lang}
                 kpis={onTrackKpis}
                 onSelectStudent={setSelectedStudent}
-                onBack={() => setViewedMentorId(null)}
+                onBack={() => {
+                  setViewedMentorId(null);
+                  setSection("overview");
+                }}
                 onActAs={() => beginActingAsMentor(viewedMentor)}
               />
             ) : (
@@ -2540,11 +2700,12 @@ export function Dashboard({
                 action={
                   <button
                     className="setting-action"
-                    onClick={() =>
-                      setTheme(theme === "light" ? "dark" : "light")
-                    }
+                    onClick={(event) => {
+                      const next = theme === "light" ? "dark" : "light";
+                      withThemeWipe(event, next, () => setTheme(next));
+                    }}
                   >
-                    {theme === "light" ? "☾" : "☀"} {rtl ? "تغيير" : "Change"}
+                    {theme === "light" ? <MoonIcon size={16} /> : <SunIcon size={16} />} {rtl ? "تغيير" : "Change"}
                   </button>
                 }
               />
@@ -2569,6 +2730,8 @@ export function Dashboard({
               </div>
             </section>
           )}
+          </>
+          )}
 
           <div className="page-footer">
             <span>© 2026 Nextera Pulse</span>
@@ -2580,7 +2743,27 @@ export function Dashboard({
           </div>
         </section>
       </main>
-      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="Mobile navigation"
+        style={
+          {
+            "--nav-count": bottomPages.length + 1,
+            "--nav-index": accountSheetOpen
+              ? bottomPages.length
+              : Math.max(
+                  0,
+                  bottomPages.findIndex((item) => item.active),
+                ),
+          } as CSSProperties
+        }
+        data-has-indicator={
+          accountSheetOpen || bottomPages.some((item) => item.active)
+            ? "true"
+            : "false"
+        }
+      >
+        <i className="mobile-nav-indicator" aria-hidden="true" />
         {bottomPages.map((item) => (
           <button
             type="button"
@@ -2632,7 +2815,7 @@ export function Dashboard({
               ))}
             </div>
             <button className="account-sheet-logout" type="button" onClick={onSignOut}>
-              <LogOut size={18} aria-hidden="true" />
+              <SignOutIcon size={18} aria-hidden="true" />
               <span>{rtl ? "تسجيل الخروج" : "Log out"}</span>
             </button>
           </section>

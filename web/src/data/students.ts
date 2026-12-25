@@ -161,12 +161,74 @@ export async function getFollowUps(): Promise<FollowUp[]> {
   return (body.data ?? []).map(asFollowUp);
 }
 
+export type ProgressProject = { id: number; name: string; path: string };
+
+export type ProgressStudent = {
+  studentId: number;
+  login: string;
+  displayName: string;
+  mentorName: string;
+  done: boolean[];
+  completed: number;
+  total: number;
+  projects?: ProgressProject[];
+};
+
 export type ProgressBoard = {
   source: string;
   syncedAt?: string;
-  projects: { id: number; name: string; path: string }[];
-  students: { studentId: number; login: string; displayName: string; mentorName: string; done: boolean[]; completed: number; total: number }[];
+  projects: ProgressProject[];
+  students: ProgressStudent[];
 };
+
+export function progressStudentProjects(
+  board: ProgressBoard,
+  student: ProgressStudent,
+): ProgressProject[] {
+  return student.projects?.length ? student.projects : board.projects;
+}
+
+export function progressStudentDone(
+  student: ProgressStudent,
+  projectId: number,
+  catalog: ProgressProject[],
+): boolean {
+  const index = catalog.findIndex((project) => project.id === projectId);
+  return index >= 0 && Boolean(student.done[index]);
+}
+
+function mergeProgressBoards(boards: ProgressBoard[]): ProgressBoard {
+  const projects: ProgressProject[] = [];
+  const seenProjects = new Set<number>();
+  for (const board of boards) {
+    for (const project of board.projects) {
+      if (seenProjects.has(project.id)) continue;
+      seenProjects.add(project.id);
+      projects.push(project);
+    }
+  }
+  const students: ProgressStudent[] = [];
+  const seenStudents = new Set<number>();
+  for (const board of boards) {
+    for (const student of board.students) {
+      if (seenStudents.has(student.studentId)) continue;
+      seenStudents.add(student.studentId);
+      students.push({ ...student, projects: board.projects });
+    }
+  }
+  students.sort((a, b) => a.login.localeCompare(b.login));
+  const syncedAt = boards
+    .map((board) => board.syncedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
+  return {
+    source: boards.find((board) => board.source)?.source ?? '01edu',
+    syncedAt,
+    projects,
+    students,
+  };
+}
 
 export type StaffMember = {
   studentId: number;
@@ -270,8 +332,14 @@ export async function getStaff(): Promise<{ managers: StaffMember[]; mentors: St
 
 export async function getCohortProgress(): Promise<ProgressBoard> {
   const program = await getProgram();
-  const request = apiUrl(`/api/v1/cohorts/${program.defaultCohortId}/progress`);
-  return readJSON<ProgressBoard>(await fetch(request.url, { headers: { Accept: 'application/json' }, credentials: request.credentials }));
+  const cohorts = program.cohorts.length > 0
+    ? program.cohorts
+    : [{ id: program.defaultCohortId, name: '' }];
+  const boards = await Promise.all(cohorts.map(async (cohort) => {
+    const request = apiUrl(`/api/v1/cohorts/${cohort.id}/progress`);
+    return readJSON<ProgressBoard>(await fetch(request.url, { headers: { Accept: 'application/json' }, credentials: request.credentials }));
+  }));
+  return mergeProgressBoards(boards);
 }
 
 export async function getStudentProgress(studentId: number): Promise<ProgressBoard> {
@@ -317,6 +385,89 @@ export function getProgram(): Promise<Program> {
       .catch(error => { programRequest = null; throw error; });
   }
   return programRequest;
+}
+
+export type TimelineMonth = {
+  month: number;
+  min: number;
+  expected: number;
+  checkpoint: number;
+};
+
+export type ProgramTimeline = {
+  eventId: number;
+  version: { label: string; status: string; approved: boolean };
+  months: TimelineMonth[];
+};
+
+type TimelineMonthPayload = {
+  month?: number;
+  minLevel?: number;
+  expectedLevel?: number;
+  checkpointLevel?: number;
+};
+
+type ProgramTimelinePayload = {
+  eventId?: number;
+  version?: { label?: string; status?: string; approved?: boolean };
+  months?: TimelineMonthPayload[] | null;
+};
+
+/** Demo-only copy of the seeded draft-v0 placeholders. Live screens read GET /api/v1/program/timeline. */
+const DEMO_TIMELINE_MONTHS: TimelineMonth[] = [
+  { month: 2, min: 5, expected: 7, checkpoint: 0 },
+  { month: 4, min: 9, expected: 13, checkpoint: 0 },
+  { month: 5, min: 12, expected: 17, checkpoint: 10 },
+  { month: 6, min: 15, expected: 18, checkpoint: 20 },
+  { month: 7, min: 17, expected: 20, checkpoint: 20 },
+  { month: 8, min: 20, expected: 23, checkpoint: 30 },
+  { month: 10, min: 28, expected: 34, checkpoint: 30 },
+  { month: 12, min: 34, expected: 38, checkpoint: 40 },
+  { month: 18, min: 50, expected: 62, checkpoint: 50 },
+];
+
+function asTimelineMonth(row: TimelineMonthPayload): TimelineMonth | null {
+  if (!Number.isFinite(row.month) || !Number.isFinite(row.minLevel) || !Number.isFinite(row.expectedLevel)) {
+    return null;
+  }
+  return {
+    month: Number(row.month),
+    min: Number(row.minLevel),
+    expected: Number(row.expectedLevel),
+    checkpoint: Number.isFinite(row.checkpointLevel) ? Number(row.checkpointLevel) : 0,
+  };
+}
+
+let timelineRequest: Promise<ProgramTimeline> | null = null;
+
+/** Reads GET /api/v1/program/timeline once per page load. Monthly min/expected come from the API. */
+export function getProgramTimeline(): Promise<ProgramTimeline> {
+  if (!usesLiveApi()) {
+    return waitForDemoNetwork().then(() => ({
+      eventId: 0,
+      version: { label: 'demo', status: 'draft', approved: false },
+      months: DEMO_TIMELINE_MONTHS.map((row) => ({ ...row })),
+    }));
+  }
+  if (!timelineRequest) {
+    const request = apiUrl('/api/v1/program/timeline');
+    timelineRequest = fetch(request.url, { headers: { Accept: 'application/json' }, credentials: request.credentials })
+      .then(response => readJSON<ProgramTimelinePayload>(response))
+      .then(body => ({
+        eventId: body.eventId ?? 0,
+        version: {
+          label: body.version?.label ?? '',
+          status: body.version?.status ?? '',
+          approved: body.version?.approved === true,
+        },
+        months: (body.months ?? [])
+          .map(asTimelineMonth)
+          .filter((row): row is TimelineMonth => row !== null)
+          .sort((a, b) => a.month - b.month),
+      }))
+      .catch(error => { timelineRequest = null; throw error; });
+  }
+  return timelineRequest;
 }
 
 /** GET /api/v1/kpi/on-track: program, cohort and mentor values for a manager; only their own value for a mentor. */

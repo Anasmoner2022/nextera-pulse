@@ -102,15 +102,13 @@ export function CohortLevelHistogram({
             {buckets.map((bucket) => {
               const count = bucket.rows.length;
               const selected = currentBucket?.key === bucket.key;
-              const yours = bucket.rows.some((row) => row.studentId === highlightedStudentId);
               return (
                 <button
                   type="button"
-                  className={`cohort-level-bar${selected ? " selected" : ""}${yours ? " yours" : ""}`}
+                  className={`cohort-level-bar${selected ? " selected" : ""}`}
                   key={bucket.key}
                   aria-pressed={selected}
-                  aria-current={yours ? "true" : undefined}
-                  aria-label={`${ar ? "المستوى" : "Level"} ${bucket.label}: ${count} ${ar ? "طالب" : count === 1 ? "student" : "students"}${yours ? (ar ? "، مستواك" : ", your level") : ""}`}
+                  aria-label={`${ar ? "المستوى" : "Level"} ${bucket.label}: ${count} ${ar ? "طالب" : count === 1 ? "student" : "students"}`}
                   onClick={() => setSelectedBucket(bucket.key)}
                 >
                   <span className="cohort-level-count">{count}</span>
@@ -121,14 +119,56 @@ export function CohortLevelHistogram({
                       }}
                     />
                   </span>
-                  <b>
-                    {bucket.label}
-                    {yours ? <i>{ar ? "أنت" : "you"}</i> : null}
-                  </b>
+                  <b>{bucket.label}</b>
                 </button>
               );
             })}
           </div>
+          {compact && currentBucket ? (
+            <div className="cohort-level-compact-roster" aria-live="polite">
+              <div className="cohort-level-roster-heading">
+                <b>
+                  {ar ? "المستوى" : "Level"} {currentBucket.label}
+                </b>
+                <span>
+                  {visibleRows.length}{" "}
+                  {ar
+                    ? "طالب"
+                    : visibleRows.length === 1
+                      ? "student"
+                      : "students"}
+                </span>
+              </div>
+              <div className="cohort-level-compact-chips">
+                {visibleRows.map((student) => {
+                  const isYou = student.studentId === highlightedStudentId;
+                  const label = (
+                    <>
+                      <span>{student.displayName || student.login}</span>
+                      {isYou ? <em>{ar ? "أنت" : "you"}</em> : null}
+                    </>
+                  );
+                  return onSelectStudent ? (
+                    <button
+                      type="button"
+                      key={student.studentId}
+                      className={`cohort-level-chip${isYou ? " is-you" : ""}`}
+                      onClick={() => onSelectStudent(student)}
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    <span
+                      key={student.studentId}
+                      className={`cohort-level-chip${isYou ? " is-you" : ""}`}
+                    >
+                      {label}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           {!compact && <div className="cohort-level-roster" aria-live="polite">
             <div className="cohort-level-roster-heading">
               <b>

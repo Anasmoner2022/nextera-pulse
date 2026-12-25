@@ -1,15 +1,12 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Moon,
-  ShieldCheck,
-  Sun,
-  UsersRound,
-} from 'lucide-react';
+  ArrowRightIcon,
+  EyeIcon,
+  EyeOffIcon,
+  MoonIcon,
+  SunIcon,
+} from '../icons';
 import { authenticateStoredAccount } from '../accountPersistence.js';
 import type { PulseAccount, PulseRole, PulseSession } from './types';
 import { identityCopy } from './copy';
@@ -21,6 +18,7 @@ import {
   signInWithAcademyLogin,
   signInWithRole,
 } from '../data/students';
+import { withThemeWipe } from '../viewTransition';
 
 export function IdentityGate({
   lang,
@@ -38,6 +36,14 @@ export function IdentityGate({
     theme === 'dark'
       ? '/brand/nextera-wordmark-light.png'
       : '/brand/nextera-wordmark-dark.png';
+  const pulseArt =
+    theme === 'dark'
+      ? '/brand/pulse-bg-dark-2560x1440.webp'
+      : '/brand/pulse-bg-light-2560x1440.webp';
+  const pulseArtSrcSet =
+    theme === 'dark'
+      ? '/brand/pulse-bg-dark-2560x1440.webp 2560w, /brand/pulse-bg-dark-3840x2160.webp 3840w'
+      : '/brand/pulse-bg-light-2560x1440.webp 2560w, /brand/pulse-bg-light-3840x2160.webp 3840w';
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -203,21 +209,29 @@ export function IdentityGate({
 
   return (
     <div className="auth-page" dir={ar ? 'rtl' : 'ltr'}>
+      <img
+        className="auth-pulse-art"
+        src={pulseArt}
+        srcSet={pulseArtSrcSet}
+        sizes="100vw"
+        alt=""
+        aria-hidden="true"
+      />
       <header className="auth-top">
         <div className="auth-brand">
           <img src={logo} alt="Nextera" />
           <span>
             <b>PULSE</b>
-            <small>STUDENT SUCCESS</small>
           </span>
         </div>
         <div className="auth-top-actions">
           <button
             type="button"
             className="auth-theme-toggle"
-            onClick={() =>
-              setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
-            }
+            onClick={(event) => {
+              const next = theme === 'dark' ? 'light' : 'dark';
+              withThemeWipe(event, next, () => setTheme(next));
+            }}
             aria-label={
               theme === 'dark'
                 ? ar
@@ -237,71 +251,32 @@ export function IdentityGate({
                   : 'Dark mode'
             }
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
           </button>
         </div>
       </header>
 
       <main className="auth-layout">
         <section className="auth-story" aria-label={ar ? 'عن المنصة' : 'Overview'}>
-          <span className="auth-kicker">
-            <i aria-hidden="true" />
-            {ar ? 'منصة نجاح الطلاب' : 'STUDENT SUCCESS PLATFORM'}
-          </span>
-          <h1>
-            {ar
-              ? 'كل خطوة في التعلّم لها نبض.'
-              : 'Every learning journey has a pulse.'}
-          </h1>
-          <p>
-            {ar
-              ? 'تابع التقدم، افهم التحديات، وخلّي الخطوة الجاية أوضح لكل طالب.'
-              : 'See progress clearly, understand challenges, and make the next step count.'}
-          </p>
-          <div
-            className="learning-visual"
-            aria-hidden="true"
-          >
-            <svg className="learning-path" viewBox="0 0 440 220" fill="none">
-              <path d="M49 145C105 145 103 66 166 66S229 161 286 161 337 94 397 94" />
-              <path
-                className="path-progress"
-                d="M49 145C105 145 103 66 166 66S229 161 286 161 337 94 397 94"
-              />
-            </svg>
-            <div className="learning-console">
-              <div className="console-top">
-                <i />
-                <i />
-                <i />
-                <span>learning-path.js</span>
-              </div>
-              <div className="console-code">
-                <span>01</span> <b>const</b> journey = <em>[</em>
-                <br />
-                <span>02</span> &nbsp; <strong>learn</strong>, build, grow
-                <br />
-                <span>03</span> <em>]</em>;<i className="console-caret" />
-              </div>
-              <div className="console-progress">
-                <i />
-              </div>
-            </div>
-            <div className="path-node node-learn magnetic-item">
-              <span>01</span>
-              <b>{ar ? 'تعلّم' : 'LEARN'}</b>
-            </div>
-            <div className="path-node node-build magnetic-item">
-              <span>{'</>'}</span>
-              <b>{ar ? 'طبّق' : 'BUILD'}</b>
-            </div>
-            <div className="path-node node-grow magnetic-item">
-              <span>↗</span>
-              <b>{ar ? 'تقدّم' : 'GROW'}</b>
-            </div>
+          <div className="auth-story-copy">
+            <span className="auth-kicker">
+              <i aria-hidden="true" />
+              {ar ? 'منصة نجاح الطلاب' : 'STUDENT SUCCESS PLATFORM'}
+            </span>
+            <h1>
+              {ar
+                ? 'كل خطوة في التعلّم لها نبض.'
+                : 'Every learning journey has a pulse.'}
+            </h1>
+            <p>
+              {ar
+                ? 'تابع التقدم، افهم التحديات، وخلّي الخطوة الجاية أوضح لكل طالب.'
+                : 'See progress clearly, understand challenges, and make the next step count.'}
+            </p>
           </div>
         </section>
 
+        <div className="auth-pane">
         <section className="auth-card" aria-labelledby={headingId}>
           <div className="eyebrow">
             {ar ? 'أهلًا بك في Nextera Pulse' : 'WELCOME TO NEXTERA PULSE'}
@@ -387,7 +362,7 @@ export function IdentityGate({
                   aria-describedby={passwordWarningId}
                   onClick={() => setShowPassword((visible) => !visible)}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                 </button>
               </div>
               <span id={passwordWarningId} className="visually-hidden">
@@ -409,7 +384,7 @@ export function IdentityGate({
               disabled={busy}
             >
               <span>{busy ? (ar ? 'جارٍ الدخول…' : 'Signing in…') : t.continue}</span>
-              <ArrowRight size={16} aria-hidden="true" />
+              <ArrowRightIcon size={16} aria-hidden="true" />
             </button>
           </form>
 
@@ -422,25 +397,25 @@ export function IdentityGate({
               type="button"
               onClick={() => enterRole('manager')}
               disabled={busy}
+              aria-label={t.demoManager}
             >
-              <ShieldCheck size={16} aria-hidden="true" />
-              <span>{t.demoManager}</span>
+              {ar ? 'مدير البرنامج' : 'Program Manager'}
             </button>
             <button
               type="button"
               onClick={() => enterRole('mentor')}
               disabled={busy}
+              aria-label={t.demoMentor}
             >
-              <UsersRound size={16} aria-hidden="true" />
-              <span>{t.demoMentor}</span>
+              {ar ? 'منتور' : 'Mentor'}
             </button>
             <button
               type="button"
               onClick={() => enterRole('student')}
               disabled={busy}
+              aria-label={t.demoStudent}
             >
-              <GraduationCap size={16} aria-hidden="true" />
-              <span>{t.demoStudent}</span>
+              {ar ? 'طالب' : 'Student'}
             </button>
           </div>
 
@@ -457,8 +432,13 @@ export function IdentityGate({
             </button>
           )}
 
-          <small className="auth-legal">{t.demoNote}</small>
+          <small className="auth-legal">
+            {ar
+              ? 'كل زر يدخل بحساب 01Edu مزامَن لهذا الدور.'
+              : 'Each button signs in as a synced 01Edu account for that role.'}
+          </small>
         </section>
+        </div>
       </main>
 
       <footer className="auth-footer">

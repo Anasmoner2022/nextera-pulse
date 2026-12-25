@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Target, UserPlus, TrendingUp, ContactRound } from "lucide-react";
+import { MentorsIcon, TargetIcon, TrendIcon, UserPlusIcon } from "../../icons";
 import { describeOnTrack, isInActiveKpiPopulation } from "../../domain";
 import type { PaceStatus, StudentPaceRow } from "../../domain";
 import { ProfileAvatar } from "../../identity";
@@ -69,28 +69,28 @@ export function ManagerOverview({
   const programRate = describeOnTrack(kpis, kpis.program);
   const metrics = [
     {
-      icon: <Target size={18} />,
+      icon: <TargetIcon size={18} />,
       label: ar ? "على المسار" : "On-track rate",
       value: programRate.value,
       note: programRate.foot,
       tone: programRate.tone === "error" ? "amber" : "green",
     },
     {
-      icon: <ContactRound size={18} />,
+      icon: <MentorsIcon size={18} />,
       label: ar ? "المنتورز" : "Mentors",
       value: mentors.length,
       note: ar ? "حسابات الفريق" : "Team accounts",
       tone: "mint",
     },
     {
-      icon: <TrendingUp size={18} />,
+      icon: <TrendIcon size={18} />,
       label: ar ? "طلاب ضمن المؤشرات" : "Active KPI students",
       value: rows.filter(isInActiveKpiPopulation).length,
       note: ar ? `من ${rows.length} سجلًا` : `of ${rows.length} cohort records`,
       tone: "blue",
     },
     {
-      icon: <UserPlus size={18} />,
+      icon: <UserPlusIcon size={18} />,
       label: ar ? "طلاب دون منتور" : "Unassigned students",
       value: unassigned.length,
       note: ar ? "يحتاجون توزيعًا" : "Need an assignment",
@@ -292,6 +292,7 @@ export function MentorAnalytics({
   accounts = [],
   mentors = [],
   includeProjects = true,
+  includeFollowUps = true,
 }: {
   rows: StudentPaceRow[];
   interventions: Intervention[];
@@ -302,14 +303,13 @@ export function MentorAnalytics({
   accounts?: PulseAccount[];
   mentors?: PulseAccount[];
   includeProjects?: boolean;
+  includeFollowUps?: boolean;
 }) {
   const ar = lang === "ar";
   const [selectedStatus, setSelectedStatus] = useState<PaceStatus | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
-  const [levelFocus, setLevelFocus] = useState<"current" | "expected" | "gap">(
-    "gap",
-  );
   const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
+  const [paceCohort, setPaceCohort] = useState("ALL");
   const chartColors: Record<PaceStatus, string> = {
     GREEN: "#36b487",
     YELLOW: "#e6b64f",
@@ -318,8 +318,24 @@ export function MentorAnalytics({
     INACTIVE: "#b5bdc1",
     NOT_MEASURABLE: "#78aebe",
   };
+  const paceCohortOptions = [
+    ...rows
+      .reduce((options, student) => {
+        if (student.cohortId == null) return options;
+        options.set(
+          String(student.cohortId),
+          student.cohortName || `Cohort ${student.cohortId}`,
+        );
+        return options;
+      }, new Map<string, string>())
+      .entries(),
+  ].sort((a, b) => Number(a[0]) - Number(b[0]));
+  const scopedPaceRows =
+    paceCohort === "ALL"
+      ? rows
+      : rows.filter((row) => String(row.cohortId ?? "") === paceCohort);
   // Keep pace charts aligned with the academy's active KPI population.
-  const paceRows = rows.filter(isInActiveKpiPopulation);
+  const paceRows = scopedPaceRows.filter(isInActiveKpiPopulation);
   const activeStatuses: PaceStatus[] = ["GREEN", "YELLOW", "RED"];
   let chartCursor = 0;
   const statusSlices = activeStatuses.map((status) => {
@@ -388,27 +404,10 @@ export function MentorAnalytics({
     1,
     ...followUpAuthors.map((author) => author.count),
   );
-  const levelFocusRows = [...measurableRows]
-    .sort((a, b) =>
-      levelFocus === "current"
-        ? a.actualLevel - b.actualLevel
-        : levelFocus === "expected"
-          ? (a.expectedLevel ?? 0) - (b.expectedLevel ?? 0)
-          : (a.gapToExpected ?? 0) - (b.gapToExpected ?? 0),
-    )
-    .slice(0, 4);
-  const selectedAuthorItems = selectedAuthor
-    ? interventions
-        .filter(
-          (item) =>
-            (item.authorName ||
-              item.authorId ||
-              (ar ? "عضو الفريق" : "Team member")) === selectedAuthor,
-        )
-        .slice()
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 4)
-    : [];
+  const followUpAuthorName = (item: Intervention) =>
+    item.authorName ||
+    item.authorId ||
+    (ar ? "عضو الفريق" : "Team member");
 
   return (
     <section className="mentor-analytics-section">
@@ -432,8 +431,12 @@ export function MentorAnalytics({
           </h3>
           <p>
             {ar
-              ? "التقدم، الموقع في المنهج، المستوى، والمتابعات المسجلة."
-              : `Pace, curriculum position, levels, and ${scope === "program" ? "team-wide" : "your"} follow-ups.`}
+              ? includeFollowUps
+                ? "التقدم، الموقع في المنهج، المستوى، والمتابعات المسجلة."
+                : "التقدم، الموقع في المنهج، والمستوى."
+              : includeFollowUps
+                ? `Pace, curriculum position, levels, and ${scope === "program" ? "team-wide" : "your"} follow-ups.`
+                : "Pace, curriculum position, and levels."}
           </p>
         </div>
         <span>
@@ -476,34 +479,19 @@ export function MentorAnalytics({
           {measurableRows.length ? (
             <>
               <div className="level-average-pair">
-                <button
-                  type="button"
-                  aria-pressed={levelFocus === "current"}
-                  className={levelFocus === "current" ? "selected" : ""}
-                  onClick={() => setLevelFocus("current")}
-                >
+                <div>
                   <small>
                     {ar ? "متوسط المستوى الحالي" : "Average current"}
                   </small>
                   <b>{actualAverage.toFixed(1)}</b>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={levelFocus === "expected"}
-                  className={levelFocus === "expected" ? "selected" : ""}
-                  onClick={() => setLevelFocus("expected")}
-                >
+                </div>
+                <div>
                   <small>
                     {ar ? "متوسط المستوى المتوقع" : "Average expected"}
                   </small>
                   <b>{expectedAverage.toFixed(1)}</b>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={levelFocus === "gap"}
-                  className={levelFocus === "gap" ? "selected" : ""}
-                  onClick={() => setLevelFocus("gap")}
-                >
+                </div>
+                <div>
                   <small>{ar ? "متوسط الفارق" : "Average gap"}</small>
                   <b
                     className={averageGap < 0 ? "gap-negative" : "gap-positive"}
@@ -511,7 +499,7 @@ export function MentorAnalytics({
                     {averageGap > 0 ? "+" : ""}
                     {averageGap.toFixed(1)}
                   </b>
-                </button>
+                </div>
               </div>
               <div className="level-bars">
                 <div>
@@ -537,32 +525,6 @@ export function MentorAnalytics({
                   </div>
                 </div>
               </div>
-              <small className="analysis-footnote">
-                {ar
-                  ? "اضغط على المتوسط لاستكشاف الطلاب."
-                  : "Select an average to explore students."}
-              </small>
-              <div className="analysis-drilldown">
-                {levelFocusRows.map((student) => (
-                  <button
-                    type="button"
-                    key={student.studentId}
-                    onClick={() => onSelect(student)}
-                  >
-                    <span>
-                      <b>{student.displayName || student.login}</b>
-                      <small>@{student.login}</small>
-                    </span>
-                    <strong>
-                      {levelFocus === "current"
-                        ? `${ar ? "حالي" : "Current"} ${student.actualLevel}`
-                        : levelFocus === "expected"
-                          ? `${ar ? "متوقع" : "Expected"} ${student.expectedLevel}`
-                          : `${student.gapToExpected! > 0 ? "+" : ""}${student.gapToExpected}`}
-                    </strong>
-                  </button>
-                ))}
-              </div>
             </>
           ) : (
             <p className="analysis-empty">
@@ -572,6 +534,7 @@ export function MentorAnalytics({
             </p>
           )}
         </article>
+        {includeFollowUps && (
         <article className="analysis-card followup-analysis">
           <div className="analysis-card-heading">
             <div>
@@ -585,68 +548,79 @@ export function MentorAnalytics({
           {followUpAuthors.length ? (
             <>
               <div className="author-chart">
-                {followUpAuthors.map((author, index) => (
-                  <button
-                    type="button"
-                    aria-pressed={selectedAuthor === author.name}
-                    className={`author-chart-row${selectedAuthor === author.name ? " selected" : ""}`}
-                    key={author.name}
-                    onClick={() =>
-                      setSelectedAuthor(
-                        selectedAuthor === author.name ? null : author.name,
-                      )
-                    }
-                  >
-                    <span className={`author-chart-rank rank-${index + 1}`}>
-                      {index + 1}
-                    </span>
-                    <span className="author-chart-main">
-                      <span>
-                        <b>{author.name}</b>
-                        <small>{author.role}</small>
-                      </span>
-                      <span className="author-chart-track">
-                        <i
-                          style={{
-                            width: `${(author.count / maxAuthorCount) * 100}%`,
-                          }}
-                        />
-                      </span>
-                    </span>
-                    <strong>{author.count}</strong>
-                  </button>
-                ))}
-              </div>
-              {selectedAuthor && (
-                <div className="analysis-drilldown">
-                  {selectedAuthorItems.map((item) => {
-                    const student = rows.find(
-                      (row) => row.studentId === item.studentId,
-                    );
-                    return (
+                {followUpAuthors.map((author, index) => {
+                  const open = selectedAuthor === author.name;
+                  const authorItems = interventions
+                    .filter((item) => followUpAuthorName(item) === author.name)
+                    .slice()
+                    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                  return (
+                    <div
+                      className={`author-chart-group${open ? " open" : ""}`}
+                      key={author.name}
+                    >
                       <button
                         type="button"
-                        key={item.id}
-                        onClick={() => student && onSelect(student)}
-                        disabled={!student}
+                        aria-expanded={open}
+                        aria-pressed={open}
+                        className={`author-chart-row${open ? " selected" : ""}`}
+                        onClick={() =>
+                          setSelectedAuthor(open ? null : author.name)
+                        }
                       >
-                        <span>
-                          <b>
-                            {student?.displayName || (ar ? "طالب" : "Student")}
-                          </b>
-                          <small>{item.note}</small>
+                        <span className={`author-chart-rank rank-${index + 1}`}>
+                          {index + 1}
                         </span>
-                        <time>
-                          {new Date(item.createdAt).toLocaleDateString(
-                            ar ? "ar-EG" : "en-GB",
-                            { day: "numeric", month: "short" },
-                          )}
-                        </time>
+                        <span className="author-chart-main">
+                          <span>
+                            <b>{author.name}</b>
+                            <small>{author.role}</small>
+                          </span>
+                          <span className="author-chart-track">
+                            <i
+                              style={{
+                                width: `${(author.count / maxAuthorCount) * 100}%`,
+                              }}
+                            />
+                          </span>
+                        </span>
+                        <strong>{author.count}</strong>
                       </button>
-                    );
-                  })}
-                </div>
-              )}
+                      {open && (
+                        <div className="analysis-drilldown author-followups">
+                          {authorItems.map((item) => {
+                            const student = rows.find(
+                              (row) => row.studentId === item.studentId,
+                            );
+                            return (
+                              <button
+                                type="button"
+                                key={item.id}
+                                onClick={() => student && onSelect(student)}
+                                disabled={!student}
+                              >
+                                <span>
+                                  <b>
+                                    {student?.displayName ||
+                                      (ar ? "طالب" : "Student")}
+                                  </b>
+                                  <small>{item.note}</small>
+                                </span>
+                                <time>
+                                  {new Date(item.createdAt).toLocaleDateString(
+                                    ar ? "ar-EG" : "en-GB",
+                                    { day: "numeric", month: "short" },
+                                  )}
+                                </time>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </>
           ) : (
             <p className="analysis-empty">
@@ -656,6 +630,7 @@ export function MentorAnalytics({
             </p>
           )}
         </article>
+        )}
         <article className="analysis-card pace-analysis">
           <div className="analysis-card-heading">
             <div>
@@ -670,9 +645,28 @@ export function MentorAnalytics({
                     : "Your students by pace"}
               </h4>
             </div>
-            <span>
-              {paceRows.length} {ar ? "قابلون للقياس" : "measurable"}
-            </span>
+            <div className="pace-analysis-tools">
+              {paceCohortOptions.length > 1 && (
+                <select
+                  value={paceCohort}
+                  aria-label={ar ? "الدفعة" : "Cohort"}
+                  onChange={(event) => {
+                    setPaceCohort(event.target.value);
+                    setSelectedStatus(null);
+                  }}
+                >
+                  <option value="ALL">{ar ? "كل الدفعات" : "All cohorts"}</option>
+                  {paceCohortOptions.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span>
+                {paceRows.length} {ar ? "قابلون للقياس" : "measurable"}
+              </span>
+            </div>
           </div>
           <div className="pace-chart-body">
             <div

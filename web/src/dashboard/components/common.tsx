@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Language } from '../config';
 
@@ -6,6 +6,13 @@ export function NavItem({ icon, label, active, onClick }: { icon: ReactNode; lab
 
 export function OverviewSectionTabs({ items, active, onChange, label }: { items: { id: string; label: string; icon: ReactNode }[]; active: string; onChange: (id: string) => void; label: string }) {
   const listRef = useRef<HTMLElement>(null);
+  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const selected = list?.querySelector<HTMLElement>('button.active');
+    if (!list || !selected) return;
+    setIndicator({ left: selected.offsetLeft, width: selected.offsetWidth });
+  }, [active, items]);
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!items.length) return;
     const currentIndex = Math.max(0, items.findIndex((item) => item.id === active));
@@ -29,6 +36,14 @@ export function OverviewSectionTabs({ items, active, onChange, label }: { items:
 
   return (
     <nav ref={listRef} className="overview-section-tabs" role="tablist" aria-label={label} onKeyDown={handleKeyDown}>
+      <i
+        className="tab-indicator"
+        aria-hidden="true"
+        style={{
+          width: indicator.width,
+          transform: `translateX(${indicator.left}px)`,
+        }}
+      />
       {items.map((item) => {
         const selected = active === item.id;
         return (
@@ -146,3 +161,34 @@ export function InfoDialog({ title, body, onClose, closeLabel }: { title: string
 }
 
 export function NoAccess({ lang }: { lang: Language ;}) { return <section className="table-panel access-empty"><span>⌁</span><h2>{lang === 'ar' ? 'المساحة دي مش ضمن صلاحيات حسابك' : 'This area is not included in your access'}</h2><p>{lang === 'ar' ? 'اطلب من المنتور المسؤول تعديل صلاحيات حسابك.' : 'Ask your mentor to update your account permissions.'}</p></section> ;}
+
+export function PulseSkeleton({
+  label,
+  variant = 'page',
+}: {
+  label: string;
+  variant?: 'page' | 'table' | 'auth';
+}) {
+  const rows = variant === 'auth' ? 3 : variant === 'table' ? 7 : 6;
+  return (
+    <div className={`pulse-skeleton pulse-skeleton-${variant}`} role="status" aria-busy="true" aria-label={label}>
+      <span className="visually-hidden">{label}</span>
+      {variant !== 'table' && (
+        <>
+          <i className="pulse-skeleton-line wide" aria-hidden="true" />
+          <i className="pulse-skeleton-line" aria-hidden="true" />
+        </>
+      )}
+      {variant === 'page' && (
+        <div className="pulse-skeleton-metrics" aria-hidden="true">
+          <i /><i /><i /><i />
+        </div>
+      )}
+      <div className="pulse-skeleton-table" aria-hidden="true">
+        {Array.from({ length: rows }, (_, index) => (
+          <i key={index} />
+        ))}
+      </div>
+    </div>
+  );
+}
